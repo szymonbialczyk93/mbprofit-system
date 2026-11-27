@@ -164,9 +164,9 @@ const matchStara = (nazwisko, imie) => {
   const free = stara.filter((s) => !s.uzyty);
   return one(free.filter((s) => key(s.nazwisko) === kn && key(s.imie) === ki))
     ?? one(free.filter((s) => kn && key(s.nazwisko) === kn && key(s.imie).slice(0, 2) === ki.slice(0, 2))) // Bogdan/Bogusław, Bartek/Bartłomiej
-    ?? one(free.filter((s) => kn && key(s.imie) === ki && lev1(key(s.nazwisko), kn))) // literówka w nazwisku (Bogacli/Bogacki)
-    ?? one(free.filter((s) => kn && key(s.imie) === ki && key(kn).startsWith(key(s.nazwisko)) && s.nazwisko)) // „Tylek” vs „Tylek Augustyniak”
-    ?? one(free.filter((s) => !s.nazwisko && key(s.imie) === ki)); // „Wasyl” bez nazwiska
+    ?? one(free.filter((s) => kn && key(s.imie) === ki && lev1(key(s.nazwisko), kn))) // literówka w nazwisku (Kowalki/Kowalski)
+    ?? one(free.filter((s) => kn && key(s.imie) === ki && key(kn).startsWith(key(s.nazwisko)) && s.nazwisko)) // „Nowak” vs „Nowak Kowalski” (nazwisko dwuczłonowe)
+    ?? one(free.filter((s) => !s.nazwisko && key(s.imie) === ki)); // osoba zapisana tylko imieniem
 };
 const FIRMY = { MB: 'MB', GROUP: 'MB GROUP', MBB: 'MBB' };
 let lista = null;
