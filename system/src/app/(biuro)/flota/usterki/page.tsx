@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { usterki, pojazdy } from '@/db/schema';
+import { usterki, pojazdy, pojazdyPliki } from '@/db/schema';
+import { UsterkaDodatki } from '@/components/usterka-dodatki';
 import { OTWARTE_USTERKI, statusUsterki, statusPojazdu } from '@/lib/flota';
 import { fmtDataCzas } from '@/lib/zgloszenia';
 import { zmienStatusUsterki } from '../actions';
@@ -15,6 +16,8 @@ export default async function Usterki(props: PageProps<'/flota/usterki'>) {
   const lista = await db.select({ u: usterki, nrRej: pojazdy.nrRej, marka: pojazdy.marka, model: pojazdy.model, status: pojazdy.status })
     .from(usterki).innerJoin(pojazdy, eq(pojazdy.id, usterki.pojazdId))
     .where(wszystkie ? undefined : inArray(usterki.status, OTWARTE_USTERKI)).orderBy(desc(usterki.pilne), desc(usterki.utworzono)).limit(200);
+  const ids = lista.map((x) => x.u.id);
+  const zdjecia = ids.length ? await db.select({ id: pojazdyPliki.id, usterkaId: pojazdyPliki.usterkaId }).from(pojazdyPliki).where(inArray(pojazdyPliki.usterkaId, ids)) : [];
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 text-sm">
@@ -29,6 +32,7 @@ export default async function Usterki(props: PageProps<'/flota/usterki'>) {
                 {status !== 'aktywny' && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${statusPojazdu(status).kolor}`}>{statusPojazdu(status).nazwa}</span>}</p>
               <p className="mt-1">{u.pilne && <span className="mr-2 rounded bg-rose-600 px-1.5 text-xs font-semibold text-white">PILNE</span>}{u.opis}</p>
               <p className="text-xs text-zinc-500">{u.zglosil}, {fmtDataCzas(u.utworzono)}</p>
+              <UsterkaDodatki zdjecia={zdjecia.filter((z) => z.usterkaId === u.id)} lat={u.lat} lng={u.lng} dokladnosc={u.dokladnosc} />
             </div>
             <span className={`rounded-full px-2 py-0.5 text-xs ${statusUsterki(u.status).kolor}`}>{statusUsterki(u.status).nazwa}</span>
             {OTWARTE_USTERKI.includes(u.status) && (

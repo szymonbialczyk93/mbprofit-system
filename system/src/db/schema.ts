@@ -1,4 +1,4 @@
-import { pgTable, text, integer, serial, boolean, timestamp, date, numeric, primaryKey, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, serial, boolean, timestamp, date, numeric, doublePrecision, primaryKey, index, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // ─────────── Słowniki ───────────
 
@@ -225,6 +225,10 @@ export const usterki = pgTable('usterki', {
   zglosil: text('zglosil').notNull().default(''),
   opis: text('opis').notNull(),
   pilne: boolean('pilne').notNull().default(false), // auto nie powinno wyjechać
+  // miejsce zgłoszenia (GPS telefonu kierowcy, jeśli wyraził zgodę)
+  lat: doublePrecision('lat'),
+  lng: doublePrecision('lng'),
+  dokladnosc: integer('dokladnosc'), // metry
   status: text('status').notNull().default('nowa'), // nowa | w_naprawie | usunieta | odrzucona
   naprawaId: integer('naprawa_id').references(() => naprawy.id, { onDelete: 'set null' }),
   uwagi: text('uwagi').notNull().default(''),

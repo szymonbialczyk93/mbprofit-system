@@ -29,6 +29,13 @@
       "when": 1795689621143,
       "tag": "0003_flota",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795777435940,
+      "tag": "0004_usterki_lokalizacja",
+      "breakpoints": true
     }
   ]
 }

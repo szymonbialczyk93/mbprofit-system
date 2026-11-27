@@ -12,28 +12,15 @@
 // Pliki zdjęć i dokumentów (folder uploads/) przenieś osobno, np. scp/rsync.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { getTableColumns, getTableName, sql, type Table } from 'drizzle-orm';
+import { getTableColumns, getTableName, sql } from 'drizzle-orm';
 import { createDb, migrateDb } from '../src/db/client';
-import * as s from '../src/db/schema';
-
-// Kolejność zgodna z kluczami obcymi (sesje logowania celowo pominięte)
-const TABELE: Table[] = [
-  s.pracownicy, s.pojazdy, s.brygadyMpo, s.slownik, s.uzytkownicy,
-  s.zgloszenia, s.zdarzenia, s.zdjecia,
-  s.nieobecnosci, s.limityUrlopow,
-  s.rozpiski, s.rozpiskaPozycje,
-  s.pojazdyTerminy, s.naprawy, s.usterki, s.pojazdyPliki,
-];
-
-type Plik = { wersja: 1; utworzono: string; tabele: Record<string, Record<string, unknown>[]> };
+import { TABELE, zrzutBazy, type PlikEksportu as Plik } from '../src/db/kopia';
 
 async function eksport(cel: string) {
   const db = await createDb();
-  const out: Plik = { wersja: 1, utworzono: new Date().toISOString(), tabele: {} };
-  for (const t of TABELE) {
-    out.tabele[getTableName(t)] = (await db.select().from(t)) as Record<string, unknown>[];
-    console.log(`  ${getTableName(t).padEnd(24)} ${out.tabele[getTableName(t)].length}`);
-  }
+  await migrateDb(db); // eksport zawsze w aktualnym schemacie (starsza baza zostaje najpierw zaktualizowana)
+  const out = await zrzutBazy(db);
+  for (const t of TABELE) console.log(`  ${getTableName(t).padEnd(24)} ${out.tabele[getTableName(t)].length}`);
   mkdirSync(path.dirname(cel), { recursive: true });
   writeFileSync(cel, JSON.stringify(out), 'utf8');
   console.log(`Zapisano: ${cel}\nUWAGA: plik zawiera dane osobowe — nie wysyłaj go mailem ani nie dodawaj do repozytorium.`);

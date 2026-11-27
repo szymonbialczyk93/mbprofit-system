@@ -6,7 +6,8 @@ import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki } from '@/db/sc
 import { TYPY_TERMINOW, KATEGORIE_NAPRAW, STATUSY_POJAZDU, OTWARTE_USTERKI, nazwaTerminu, nazwaKategorii, stanTerminu, statusPojazdu, statusUsterki, zl } from '@/lib/flota';
 import { fmtData, fmtDataCzas, dzisISO } from '@/lib/zgloszenia';
 import { FormDane, FormTermin, FormNaprawa, FormDokument } from '../formularze';
-import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki } from '../actions';
+import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki, usunUsterke } from '../actions';
+import { UsterkaDodatki } from '@/components/usterka-dodatki';
 
 export const metadata = { title: 'Karta pojazdu' };
 
@@ -62,7 +63,9 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
                 <li key={u.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                   <span className={`rounded-full px-2 py-0.5 text-xs ${statusUsterki(u.status).kolor}`}>{statusUsterki(u.status).nazwa}</span>
                   {u.pilne && <span className="rounded bg-rose-600 px-1.5 text-xs font-semibold text-white">PILNE</span>}
-                  <span className="flex-1">{u.opis}<span className="block text-xs text-zinc-500">{u.zglosil}, {fmtDataCzas(u.utworzono)}{u.uwagi && ` · ${u.uwagi}`}</span></span>
+                  <span className="flex-1">{u.opis}<span className="block text-xs text-zinc-500">{u.zglosil}, {fmtDataCzas(u.utworzono)}{u.uwagi && ` · ${u.uwagi}`}</span>
+                    <UsterkaDodatki zdjecia={pliki.filter((f) => f.usterkaId === u.id)} lat={u.lat} lng={u.lng} dokladnosc={u.dokladnosc} />
+                  </span>
                   {OTWARTE_USTERKI.includes(u.status) && (
                     <form action={zmienStatusUsterki} className="flex gap-1">
                       <input type="hidden" name="id" value={u.id} />
@@ -71,6 +74,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
                       <button name="status" value="odrzucona" className="px-2 py-1 text-xs text-zinc-500 underline">odrzuć</button>
                     </form>
                   )}
+                  <form action={usunUsterke}><input type="hidden" name="id" value={u.id} /><button className="text-xs text-zinc-400 hover:text-rose-600" aria-label="Usuń usterkę" title="usuń wpis (administrator)">✕</button></form>
                 </li>
               ))}
               {!listaUsterek.length && <li className="py-2 text-sm text-zinc-500">Brak zgłoszonych usterek.</li>}
@@ -137,7 +141,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
             <h3 className="mb-3 text-sm font-semibold">Dokumenty</h3>
             <FormDokument pojazdId={p.id} />
             <ul className="mt-3 space-y-1 text-sm">
-              {pliki.filter((f) => !f.naprawaId).map((f) => (
+              {pliki.filter((f) => !f.naprawaId && !f.usterkaId).map((f) => (
                 <li key={f.id} className="flex items-center gap-2">
                   <a href={`/api/pliki/${f.id}`} target="_blank" rel="noreferrer" className="flex-1 text-marka underline">📎 {f.nazwa || f.rodzaj}</a>
                   <span className="text-xs text-zinc-500">{f.rodzaj}</span>

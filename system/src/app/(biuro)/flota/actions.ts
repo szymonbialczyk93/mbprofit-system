@@ -126,6 +126,14 @@ export async function dodajUsterkeBiuro(fd: FormData) {
   odswiez(pojazdId);
 }
 
+/** Usunięcie usterki (np. wpis pomyłkowy) — tylko administrator; zdjęcia usterki usuwają się razem z nią */
+export async function usunUsterke(fd: FormData) {
+  await wymagajBiura(true);
+  const db = await getDb();
+  const [u] = await db.delete(usterki).where(eq(usterki.id, Number(s(fd, 'id')))).returning();
+  if (u) odswiez(u.pojazdId);
+}
+
 export async function zmienStatusUsterki(fd: FormData) {
   await wymagajBiura();
   const status = s(fd, 'status');

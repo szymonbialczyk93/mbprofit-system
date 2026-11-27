@@ -23,6 +23,15 @@ npm run dev        # http://localhost:3000
 > **Baza jest źródłem prawdy.** Ponowne `npm run db:setup` tylko dodaje nowych pracowników i pojazdy, a zmian wprowadzonych w aplikacji nie rusza. Nadpisanie danymi z CSV wymaga świadomej flagi: `npm run db:setup -- --nadpisz`. Zgłoszenia, urlopy z TeamUp, rozpiska z Excela i terminy floty są importowane tylko do pustych tabel.
 > Pełny reset: zatrzymaj serwer, usuń folder `.data`, usuń linie `ADMIN_…` z `.env.local` i uruchom `npm run db:setup`.
 
+### Lokalna baza: bezpieczeństwo danych
+
+- **Jeden proces naraz.** Lokalnej bazy (PGlite) nie może używać jednocześnie serwer i skrypt (`db:setup`, `db:eksport`, `db:import`), bo zapisy się mieszają i baza ulega uszkodzeniu (tak było 27.11.2026). Aplikacja zakłada blokadę `.data/pglite.lock`, a drugi proces dostaje komunikat „Lokalna baza jest używana przez inny proces…”. **Zatrzymuj serwer przez Ctrl+C** (baza zamyka się wtedy poprawnie), a dopiero potem uruchamiaj skrypty.
+- **Kopia przy każdym starcie.** Przy pierwszym połączeniu aplikacja zapisuje zrzut danych do `.data/kopie/baza-RRRR-MM-DD_GGMM.json`; zostaje 10 najnowszych. Odtworzenie: zatrzymaj serwer, zmień nazwę folderu `.data/pglite`, a potem `npm run db:import -- .data/kopie/<plik>.json`.
+- **Migracje schematu** wykonują się automatycznie przy starcie aplikacji. Ręczne `db:setup` jest potrzebne tylko przy pierwszym uruchomieniu.
+- **Gdy baza się nie otwiera** („PGlite failed to initialize properly”), najpierw skopiuj cały folder `.data/pglite`. Potem odtwórz dane z najnowszej kopii z `.data/kopie` albo napraw bazę narzędziem `pg_resetwal` z PostgreSQL tej samej wersji (obecnie 19), uruchomionym na kopii.
+
+Na serwerze docelowym działa zwykły PostgreSQL, którego te ograniczenia nie dotyczą.
+
 ## Moduły
 
 ### Zgłoszenia
@@ -75,7 +84,8 @@ Dni są liczone jako robocze: pn–pt bez świąt ustawowych, z Wigilią od 2025
 | Biuro: **Terminy** | Terminy po czasie i kończące się w ciągu 30, 60 albo 90 dni, dla całej floty. |
 | Biuro: **Usterki** | Zgłoszenia od kierowców i biura; status nowa → w naprawie → usunięta / odrzucona; pilne na górze. |
 | Biuro: **Koszty** | Najdroższe pojazdy w roku, naprawy według kategorii, tabela: naprawy + koszty terminów (OC, AC, badania), km w roku, zł/km. |
-| Kierowca | **🔧** w telefonie: zgłoszenie usterki auta (domyślnie auto z dzisiejszej rozpiski), opcja „pilne — auto nie powinno jeździć”, zdjęcie. |
+| Kierowca | **🔧** w telefonie: zgłoszenie usterki auta. Kierowca **wpisuje numer rejestracyjny** (ze spacją lub bez, wielkość liter bez znaczenia; podpowiedź: auto z dzisiejszej rozpiski), opcja „pilne — auto nie powinno jeździć”, zdjęcie, **lokalizacja GPS** telefonu (za zgodą; działa tylko przez HTTPS, czyli na serwerze). |
+| Biuro: usterki | Przy usterce **miniatury zdjęć** (kliknięcie otwiera pełny rozmiar) i link **📍 miejsce zgłoszenia** do Map Google. Administrator może usunąć pomyłkowy wpis (✕ w karcie pojazdu). |
 
 - **Daty badania i OC** w pojeździe są liczone z najnowszego terminu danego typu. Z tych dat korzysta walidacja rozpiski. Daty wpisuje się wyłącznie przez Terminy w karcie pojazdu, żeby zachować historię.
 - **Liczniki w menu:** przy „Flota” liczba terminów po czasie i otwartych usterek.
@@ -122,6 +132,8 @@ src/
   app/api/cron/       przypomnienia e-mail (wywoływane z crona, z kluczem)
   app/api/eksport/    eksport zgłoszeń do CSV (tylko biuro)
   db/schema.ts        model danych (Drizzle ORM)
+  db/client.ts        połączenie, migracje, blokada lokalnej bazy
+  db/kopia.ts         zrzut bazy (kopia automatyczna i eksport)
   lib/                logowanie, słowniki, zapytania, walidacja rozpiski, dni robocze, flota, zapis plików, poczta
 scripts/setup.ts      migracje i import danych z arkuszy (pierwsze uruchomienie)
 scripts/przenies-dane.ts  eksport / import całej bazy (przeniesienie na serwer)
