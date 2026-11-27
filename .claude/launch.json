@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mbprofit-system",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "system", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}

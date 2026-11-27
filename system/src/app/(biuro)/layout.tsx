@@ -1,0 +1,37 @@
+import Link from 'next/link';
+import { wymagajBiura } from '@/lib/auth';
+import { wylogujBiuro } from '@/app/logowanie/actions';
+import { Nawigacja } from './nawigacja';
+import { liczbaWnioskow } from '@/lib/urlopy';
+import { licznikiFloty } from '@/lib/flota';
+
+export default async function BiuroLayout({ children }: { children: React.ReactNode }) {
+  const u = await wymagajBiura();
+  const flota = await licznikiFloty();
+  const linki = [
+    { href: '/zgloszenia', nazwa: 'Zgłoszenia' },
+    { href: '/rozpiska', nazwa: 'Rozpiska' },
+    { href: '/urlopy', nazwa: 'Urlopy', licznik: await liczbaWnioskow() },
+    { href: '/flota', nazwa: 'Flota', licznik: flota.poTerminie + flota.usterki, tytul: `${flota.poTerminie} terminów po czasie, ${flota.usterki} otwartych usterek` },
+    { href: '/statystyki', nazwa: 'Statystyki' },
+    { href: '/slowniki', nazwa: 'Słowniki' },
+    ...(u.rola === 'admin' ? [{ href: '/uzytkownicy', nazwa: 'Użytkownicy' }] : []),
+  ];
+  return (
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="border-b border-zinc-200 bg-white print:hidden">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4">
+          <Link href="/zgloszenia" className="flex items-center gap-2 font-semibold">
+            <img src="/ikona.svg" alt="" className="h-7 w-7" /> MBPROFIT
+          </Link>
+          <Nawigacja linki={linki} />
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            <Link href="/konto" className="text-zinc-600 hover:text-zinc-900" title="Moje konto">{u.nazwa}</Link>
+            <form action={wylogujBiuro}><button className="text-zinc-500 hover:text-zinc-900">Wyloguj</button></form>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[96rem] flex-1 px-4 py-6 print:p-0">{children}</main>
+    </div>
+  );
+}

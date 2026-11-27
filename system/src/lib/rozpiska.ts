@@ -1,0 +1,78 @@
+import 'server-only';
+import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { rozpiski, rozpiskaPozycje, pojazdy, pracownicy, usterki } from '@/db/schema';
+import { aktywniPracownicy, nieobecnosciWOkresie } from './urlopy';
+import type { Wiersz, OsobaInfo, PojazdInfo, NieobInfo } from './rozpiska-walidacja';
+
+export const SEKCJE_DOMYSLNE = [
+  { kod: 'P', nazwa: 'Pojemniki' }, { kod: 'S', nazwa: 'Śmieciarki' }, { kod: 'W', nazwa: 'Worki szkło' }, { kod: 'BIO', nazwa: 'Worki bio' },
+  { kod: 'N', nazwa: 'Niepołomice' }, { kod: 'K', nazwa: 'Kłaj' }, { kod: 'B', nazwa: 'Baza' }, { kod: 'I', nazwa: 'Inne zespoły' },
+];
+
+export async function pobierzRozpiske(data: string) {
+  const db = await getDb();
+  const [r] = await db.select().from(rozpiski).where(eq(rozpiski.data, data));
+  if (!r) return null;
+  const poz = await db.select().from(rozpiskaPozycje).where(eq(rozpiskaPozycje.data, data)).orderBy(asc(rozpiskaPozycje.sekcja), asc(rozpiskaPozycje.kolejnosc));
+  return { ...r, wiersze: poz.map(doWiersza) };
+}
+
+export const doWiersza = (p: typeof rozpiskaPozycje.$inferSelect): Wiersz => ({
+  klucz: `w${p.id}`, sekcja: p.sekcja, nazwa: p.nazwa, pojazdId: p.pojazdId, kierowcaId: p.kierowcaId,
+  pomocnicy: [p.pomocnik1Id, p.pomocnik2Id, p.pomocnik3Id], uwagi: p.uwagi,
+});
+
+/** Ostatnia rozpiska przed datą (do skopiowania) */
+export async function poprzedniaRozpiska(data: string) {
+  const db = await getDb();
+  const [r] = await db.select({ data: rozpiski.data }).from(rozpiski).where(lt(rozpiski.data, data)).orderBy(desc(rozpiski.data)).limit(1);
+  return r?.data ?? null;
+}
+
+export async function listaRozpisek(limit = 14) {
+  const db = await getDb();
+  return db.select({ data: rozpiski.data, status: rozpiski.status, ile: sql<number>`(select count(*)::int from rozpiska_pozycje p where p.data = ${rozpiski.data})` })
+    .from(rozpiski).orderBy(desc(rozpiski.data)).limit(limit);
+}
+
+/** Wszystko, czego edytor potrzebuje do walidacji na żywo */
+export async function daneDoEdytora(data: string) {
+  const db = await getDb();
+  const [ludzie, auta, nieob, pilne] = await Promise.all([
+    aktywniPracownicy(),
+    db.select().from(pojazdy).where(inArray(pojazdy.status, ['aktywny', 'serwis', 'nieczynny', 'do_rejestracji', 'do_odbioru'])).orderBy(asc(pojazdy.nrRej)),
+    nieobecnosciWOkresie(data, data),
+    db.select({ pojazdId: usterki.pojazdId, opis: usterki.opis }).from(usterki).where(and(eq(usterki.pilne, true), inArray(usterki.status, ['nowa', 'w_naprawie']))),
+  ]);
+  const pilnaUsterka = new Map(pilne.map((u) => [u.pojazdId, u.opis]));
+  const osoby: OsobaInfo[] = ludzie.map((p) => ({
+    id: p.id, stanowisko: p.stanowisko,
+    etykieta: p.pseudonim ? `${p.pseudonim} — ${p.nazwisko} ${p.imie}`.trim() : `${p.nazwisko} ${p.imie}`.trim(),
+  }));
+  const pojazdyInfo: PojazdInfo[] = auta.filter((a) => a.nrRej).map((a) => ({ id: a.id, nrRej: a.nrRej, opis: `${a.marka} ${a.model}`.trim(), status: a.status, dataBadania: a.dataBadania, dataOc: a.dataOc, usterkaPilna: pilnaUsterka.get(a.id) }));
+  const n: NieobInfo = {};
+  for (const x of nieob) n[x.pracownikId] = { typ: x.typ, status: x.status, od: x.od, do: x.do };
+  return { osoby, pojazdy: pojazdyInfo, nieob: n };
+}
+
+/** Rozpiski (opublikowane) dla kierowcy: dziś i jutro */
+export async function przydzialyKierowcy(pracownikId: string, daty: string[]) {
+  const db = await getDb();
+  const poz = await db.select({ p: rozpiskaPozycje, status: rozpiski.status }).from(rozpiskaPozycje)
+    .innerJoin(rozpiski, eq(rozpiski.data, rozpiskaPozycje.data))
+    .where(and(inArray(rozpiskaPozycje.data, daty), eq(rozpiski.status, 'opublikowana')));
+  const moje = poz.filter(({ p }) => [p.kierowcaId, p.pomocnik1Id, p.pomocnik2Id, p.pomocnik3Id].includes(pracownikId));
+  const ids = new Set(moje.flatMap(({ p }) => [p.kierowcaId, p.pomocnik1Id, p.pomocnik2Id, p.pomocnik3Id].filter(Boolean) as string[]));
+  const autaIds = moje.map(({ p }) => p.pojazdId).filter(Boolean) as string[];
+  const [ludzie, auta] = await Promise.all([
+    ids.size ? db.select().from(pracownicy).where(inArray(pracownicy.id, [...ids])) : [],
+    autaIds.length ? db.select().from(pojazdy).where(inArray(pojazdy.id, autaIds)) : [],
+  ]);
+  const imie = (id: string | null) => { const o = ludzie.find((l) => l.id === id); return o ? (o.pseudonim || `${o.imie} ${o.nazwisko}`) : ''; };
+  return moje.map(({ p }) => ({
+    data: p.data, sekcja: SEKCJE_DOMYSLNE.find((s) => s.kod === p.sekcja)?.nazwa ?? p.sekcja, nazwa: p.nazwa, uwagi: p.uwagi,
+    auto: auta.find((a) => a.id === p.pojazdId)?.nrRej ?? '', kierowca: imie(p.kierowcaId), jaKierowca: p.kierowcaId === pracownikId,
+    zespol: [p.kierowcaId, p.pomocnik1Id, p.pomocnik2Id, p.pomocnik3Id].filter((x) => x && x !== pracownikId).map(imie),
+  }));
+}

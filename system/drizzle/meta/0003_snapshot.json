@@ -1,0 +1,1839 @@
+{
+  "id": "006acee3-1b1f-4b3e-b459-41857068053b",
+  "prevId": "7b457b76-3992-4d30-9a0b-f26530d938b0",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.brygady_mpo": {
+      "name": "brygady_mpo",
+      "schema": "",
+      "columns": {
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "grupa": {
+          "name": "grupa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "aktywna": {
+          "name": "aktywna",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.limity_urlopow": {
+      "name": "limity_urlopow",
+      "schema": "",
+      "columns": {
+        "pracownik_id": {
+          "name": "pracownik_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rok": {
+          "name": "rok",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "przysluguje": {
+          "name": "przysluguje",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "zalegle": {
+          "name": "zalegle",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "limity_urlopow_pracownik_id_pracownicy_id_fk": {
+          "name": "limity_urlopow_pracownik_id_pracownicy_id_fk",
+          "tableFrom": "limity_urlopow",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "pracownik_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "limity_urlopow_pracownik_id_rok_pk": {
+          "name": "limity_urlopow_pracownik_id_rok_pk",
+          "columns": [
+            "pracownik_id",
+            "rok"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.naprawy": {
+      "name": "naprawy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pojazd_id": {
+          "name": "pojazd_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "przebieg": {
+          "name": "przebieg",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "warsztat": {
+          "name": "warsztat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "kategoria": {
+          "name": "kategoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'naprawa'"
+        },
+        "zakres": {
+          "name": "zakres",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "koszt_netto": {
+          "name": "koszt_netto",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nr_faktury": {
+          "name": "nr_faktury",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "utworzyl": {
+          "name": "utworzyl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "utworzono": {
+          "name": "utworzono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "naprawy_poj_idx": {
+          "name": "naprawy_poj_idx",
+          "columns": [
+            {
+              "expression": "pojazd_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "data",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "naprawy_pojazd_id_pojazdy_id_fk": {
+          "name": "naprawy_pojazd_id_pojazdy_id_fk",
+          "tableFrom": "naprawy",
+          "tableTo": "pojazdy",
+          "columnsFrom": [
+            "pojazd_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.nieobecnosci": {
+      "name": "nieobecnosci",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pracownik_id": {
+          "name": "pracownik_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "od": {
+          "name": "od",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "do": {
+          "name": "do",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dni": {
+          "name": "dni",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'wniosek'"
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zrodlo": {
+          "name": "zrodlo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'biuro'"
+        },
+        "utworzyl": {
+          "name": "utworzyl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zdecydowal": {
+          "name": "zdecydowal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zdecydowano": {
+          "name": "zdecydowano",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utworzono": {
+          "name": "utworzono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "nieobecnosci_prac_idx": {
+          "name": "nieobecnosci_prac_idx",
+          "columns": [
+            {
+              "expression": "pracownik_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "nieobecnosci_okres_idx": {
+          "name": "nieobecnosci_okres_idx",
+          "columns": [
+            {
+              "expression": "od",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "do",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "nieobecnosci_pracownik_id_pracownicy_id_fk": {
+          "name": "nieobecnosci_pracownik_id_pracownicy_id_fk",
+          "tableFrom": "nieobecnosci",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "pracownik_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pojazdy": {
+      "name": "pojazdy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nr_rej": {
+          "name": "nr_rej",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "marka": {
+          "name": "marka",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "rodzaj": {
+          "name": "rodzaj",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma": {
+          "name": "firma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'aktywny'"
+        },
+        "zadanie": {
+          "name": "zadanie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "rok_produkcji": {
+          "name": "rok_produkcji",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "vin": {
+          "name": "vin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "paliwo": {
+          "name": "paliwo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "data_badania": {
+          "name": "data_badania",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_oc": {
+          "name": "data_oc",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ubezpieczyciel": {
+          "name": "ubezpieczyciel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "przebieg": {
+          "name": "przebieg",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "przebieg_data": {
+          "name": "przebieg_data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dmc": {
+          "name": "dmc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pojazdy_pliki": {
+      "name": "pojazdy_pliki",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pojazd_id": {
+          "name": "pojazd_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naprawa_id": {
+          "name": "naprawa_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usterka_id": {
+          "name": "usterka_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rodzaj": {
+          "name": "rodzaj",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'inne'"
+        },
+        "nazwa": {
+          "name": "nazwa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "plik": {
+          "name": "plik",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kto": {
+          "name": "kto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "kiedy": {
+          "name": "kiedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pojazdy_pliki_pojazd_id_pojazdy_id_fk": {
+          "name": "pojazdy_pliki_pojazd_id_pojazdy_id_fk",
+          "tableFrom": "pojazdy_pliki",
+          "tableTo": "pojazdy",
+          "columnsFrom": [
+            "pojazd_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pojazdy_pliki_naprawa_id_naprawy_id_fk": {
+          "name": "pojazdy_pliki_naprawa_id_naprawy_id_fk",
+          "tableFrom": "pojazdy_pliki",
+          "tableTo": "naprawy",
+          "columnsFrom": [
+            "naprawa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pojazdy_pliki_usterka_id_usterki_id_fk": {
+          "name": "pojazdy_pliki_usterka_id_usterki_id_fk",
+          "tableFrom": "pojazdy_pliki",
+          "tableTo": "usterki",
+          "columnsFrom": [
+            "usterka_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pojazdy_terminy": {
+      "name": "pojazdy_terminy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pojazd_id": {
+          "name": "pojazd_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_od": {
+          "name": "data_od",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_do": {
+          "name": "data_do",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "numer": {
+          "name": "numer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "firma": {
+          "name": "firma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "koszt": {
+          "name": "koszt",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "utworzyl": {
+          "name": "utworzyl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "utworzono": {
+          "name": "utworzono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pojazdy_terminy_poj_idx": {
+          "name": "pojazdy_terminy_poj_idx",
+          "columns": [
+            {
+              "expression": "pojazd_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "typ",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pojazdy_terminy_pojazd_id_pojazdy_id_fk": {
+          "name": "pojazdy_terminy_pojazd_id_pojazdy_id_fk",
+          "tableFrom": "pojazdy_terminy",
+          "tableTo": "pojazdy",
+          "columnsFrom": [
+            "pojazd_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pracownicy": {
+      "name": "pracownicy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "imie": {
+          "name": "imie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "nazwisko": {
+          "name": "nazwisko",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pseudonim": {
+          "name": "pseudonim",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'aktywny'"
+        },
+        "firma": {
+          "name": "firma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "umowa": {
+          "name": "umowa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "stanowisko": {
+          "name": "stanowisko",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "rola": {
+          "name": "rola",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "telefon": {
+          "name": "telefon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "aliasy": {
+          "name": "aliasy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pin_hash": {
+          "name": "pin_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bledne_logowania": {
+          "name": "bledne_logowania",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "blokada_do": {
+          "name": "blokada_do",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rozpiska_pozycje": {
+      "name": "rozpiska_pozycje",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sekcja": {
+          "name": "sekcja",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kolejnosc": {
+          "name": "kolejnosc",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "nazwa": {
+          "name": "nazwa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pojazd_id": {
+          "name": "pojazd_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kierowca_id": {
+          "name": "kierowca_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pomocnik1_id": {
+          "name": "pomocnik1_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pomocnik2_id": {
+          "name": "pomocnik2_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pomocnik3_id": {
+          "name": "pomocnik3_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "rozpiska_pozycje_data_idx": {
+          "name": "rozpiska_pozycje_data_idx",
+          "columns": [
+            {
+              "expression": "data",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "rozpiska_pozycje_data_rozpiski_data_fk": {
+          "name": "rozpiska_pozycje_data_rozpiski_data_fk",
+          "tableFrom": "rozpiska_pozycje",
+          "tableTo": "rozpiski",
+          "columnsFrom": [
+            "data"
+          ],
+          "columnsTo": [
+            "data"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "rozpiska_pozycje_pojazd_id_pojazdy_id_fk": {
+          "name": "rozpiska_pozycje_pojazd_id_pojazdy_id_fk",
+          "tableFrom": "rozpiska_pozycje",
+          "tableTo": "pojazdy",
+          "columnsFrom": [
+            "pojazd_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "rozpiska_pozycje_kierowca_id_pracownicy_id_fk": {
+          "name": "rozpiska_pozycje_kierowca_id_pracownicy_id_fk",
+          "tableFrom": "rozpiska_pozycje",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "kierowca_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "rozpiska_pozycje_pomocnik1_id_pracownicy_id_fk": {
+          "name": "rozpiska_pozycje_pomocnik1_id_pracownicy_id_fk",
+          "tableFrom": "rozpiska_pozycje",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "pomocnik1_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "rozpiska_pozycje_pomocnik2_id_pracownicy_id_fk": {
+          "name": "rozpiska_pozycje_pomocnik2_id_pracownicy_id_fk",
+          "tableFrom": "rozpiska_pozycje",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "pomocnik2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "rozpiska_pozycje_pomocnik3_id_pracownicy_id_fk": {
+          "name": "rozpiska_pozycje_pomocnik3_id_pracownicy_id_fk",
+          "tableFrom": "rozpiska_pozycje",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "pomocnik3_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rozpiski": {
+      "name": "rozpiski",
+      "schema": "",
+      "columns": {
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'robocza'"
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zmienil": {
+          "name": "zmienil",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zmieniono": {
+          "name": "zmieniono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "opublikowal": {
+          "name": "opublikowal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "opublikowano": {
+          "name": "opublikowano",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sesje": {
+      "name": "sesje",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uzytkownik_id": {
+          "name": "uzytkownik_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pracownik_id": {
+          "name": "pracownik_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wygasa": {
+          "name": "wygasa",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.slownik": {
+      "name": "slownik",
+      "schema": "",
+      "columns": {
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kod": {
+          "name": "kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazwa": {
+          "name": "nazwa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "kolejnosc": {
+          "name": "kolejnosc",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "aktywny": {
+          "name": "aktywny",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "slownik_typ_kod_pk": {
+          "name": "slownik_typ_kod_pk",
+          "columns": [
+            "typ",
+            "kod"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.usterki": {
+      "name": "usterki",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pojazd_id": {
+          "name": "pojazd_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zglosil_pracownik_id": {
+          "name": "zglosil_pracownik_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zglosil": {
+          "name": "zglosil",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "opis": {
+          "name": "opis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pilne": {
+          "name": "pilne",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'nowa'"
+        },
+        "naprawa_id": {
+          "name": "naprawa_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "utworzono": {
+          "name": "utworzono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zamknieto": {
+          "name": "zamknieto",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "usterki_poj_idx": {
+          "name": "usterki_poj_idx",
+          "columns": [
+            {
+              "expression": "pojazd_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usterki_pojazd_id_pojazdy_id_fk": {
+          "name": "usterki_pojazd_id_pojazdy_id_fk",
+          "tableFrom": "usterki",
+          "tableTo": "pojazdy",
+          "columnsFrom": [
+            "pojazd_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "usterki_zglosil_pracownik_id_pracownicy_id_fk": {
+          "name": "usterki_zglosil_pracownik_id_pracownicy_id_fk",
+          "tableFrom": "usterki",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "zglosil_pracownik_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "usterki_naprawa_id_naprawy_id_fk": {
+          "name": "usterki_naprawa_id_naprawy_id_fk",
+          "tableFrom": "usterki",
+          "tableTo": "naprawy",
+          "columnsFrom": [
+            "naprawa_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.uzytkownicy": {
+      "name": "uzytkownicy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "login": {
+          "name": "login",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nazwa": {
+          "name": "nazwa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicjaly": {
+          "name": "inicjaly",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "rola": {
+          "name": "rola",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dyspozytor'"
+        },
+        "haslo_hash": {
+          "name": "haslo_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aktywny": {
+          "name": "aktywny",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "bledne_logowania": {
+          "name": "bledne_logowania",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "blokada_do": {
+          "name": "blokada_do",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "uzytkownicy_login_idx": {
+          "name": "uzytkownicy_login_idx",
+          "columns": [
+            {
+              "expression": "login",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.zgloszenia_zdarzenia": {
+      "name": "zgloszenia_zdarzenia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "zgloszenie_id": {
+          "name": "zgloszenie_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kiedy": {
+          "name": "kiedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kto": {
+          "name": "kto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "typ": {
+          "name": "typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opis": {
+          "name": "opis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "zdarzenia_zgl_idx": {
+          "name": "zdarzenia_zgl_idx",
+          "columns": [
+            {
+              "expression": "zgloszenie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "zgloszenia_zdarzenia_zgloszenie_id_zgloszenia_id_fk": {
+          "name": "zgloszenia_zdarzenia_zgloszenie_id_zgloszenia_id_fk",
+          "tableFrom": "zgloszenia_zdarzenia",
+          "tableTo": "zgloszenia",
+          "columnsFrom": [
+            "zgloszenie_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.zgloszenia_zdjecia": {
+      "name": "zgloszenia_zdjecia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "zgloszenie_id": {
+          "name": "zgloszenie_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plik": {
+          "name": "plik",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kiedy": {
+          "name": "kiedy",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kto": {
+          "name": "kto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "zgloszenia_zdjecia_zgloszenie_id_zgloszenia_id_fk": {
+          "name": "zgloszenia_zdjecia_zgloszenie_id_zgloszenia_id_fk",
+          "tableFrom": "zgloszenia_zdjecia",
+          "tableTo": "zgloszenia",
+          "columnsFrom": [
+            "zgloszenie_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.zgloszenia": {
+      "name": "zgloszenia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "rok": {
+          "name": "rok",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nr": {
+          "name": "nr",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_przyjecia": {
+          "name": "data_przyjecia",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "dyspozytor": {
+          "name": "dyspozytor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "zglaszajacy": {
+          "name": "zglaszajacy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'MPO'"
+        },
+        "zrodlo": {
+          "name": "zrodlo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "rodzaj": {
+          "name": "rodzaj",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "kategoria": {
+          "name": "kategoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "typ_deklaracji": {
+          "name": "typ_deklaracji",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "sektor": {
+          "name": "sektor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "ulica": {
+          "name": "ulica",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "numer": {
+          "name": "numer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "miejscowosc": {
+          "name": "miejscowosc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Kraków'"
+        },
+        "opis": {
+          "name": "opis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "uwagi": {
+          "name": "uwagi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "odbiorca_typ": {
+          "name": "odbiorca_typ",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'wewnetrzny'"
+        },
+        "odbiorca_kod": {
+          "name": "odbiorca_kod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "kierowca_id": {
+          "name": "kierowca_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'nowe'"
+        },
+        "powod": {
+          "name": "powod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "termin": {
+          "name": "termin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "data_realizacji": {
+          "name": "data_realizacji",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "odpowiedz": {
+          "name": "odpowiedz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "z_importu": {
+          "name": "z_importu",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "utworzono": {
+          "name": "utworzono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "zmieniono": {
+          "name": "zmieniono",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "zgloszenia_rok_nr_idx": {
+          "name": "zgloszenia_rok_nr_idx",
+          "columns": [
+            {
+              "expression": "rok",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "nr",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zgloszenia_status_idx": {
+          "name": "zgloszenia_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zgloszenia_kierowca_idx": {
+          "name": "zgloszenia_kierowca_idx",
+          "columns": [
+            {
+              "expression": "kierowca_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "zgloszenia_data_idx": {
+          "name": "zgloszenia_data_idx",
+          "columns": [
+            {
+              "expression": "data_przyjecia",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "zgloszenia_kierowca_id_pracownicy_id_fk": {
+          "name": "zgloszenia_kierowca_id_pracownicy_id_fk",
+          "tableFrom": "zgloszenia",
+          "tableTo": "pracownicy",
+          "columnsFrom": [
+            "kierowca_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

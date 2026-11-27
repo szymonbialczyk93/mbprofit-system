@@ -1,0 +1,86 @@
+'use client';
+import { useActionState } from 'react';
+import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, type Wynik } from './actions';
+
+const Komunikat = ({ w }: { w: Wynik }) =>
+  w.blad ? <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{w.blad}</p>
+    : w.ok ? <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{w.ok}</p> : null;
+
+type Pojazd = { id: string; nrRej: string; marka: string; model: string; rodzaj: string; firma: string; status: string; zadanie: string; rokProdukcji: string; vin: string; paliwo: string; dmc: string; uwagi: string; przebieg: number | null };
+
+export function FormDane({ p, statusy }: { p: Pojazd; statusy: { kod: string; nazwa: string }[] }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(zapiszDanePojazdu, {});
+  const Pole = (n: string, l: string, v: string | number | null, cls = '') => (
+    <div className={cls}><label className="etykieta" htmlFor={`d-${n}`}>{l}</label><input id={`d-${n}`} name={n} defaultValue={v ?? ''} className="pole" /></div>
+  );
+  return (
+    <form action={akcja} className="grid gap-3 sm:grid-cols-4">
+      <input type="hidden" name="id" value={p.id} />
+      {Pole('nr_rej', 'Nr rejestracyjny', p.nrRej)}
+      <div><label className="etykieta" htmlFor="d-status">Status</label><select id="d-status" name="status" defaultValue={p.status} className="pole">{statusy.map((s) => <option key={s.kod} value={s.kod}>{s.nazwa}</option>)}</select></div>
+      {Pole('marka', 'Marka', p.marka)}{Pole('model', 'Model', p.model)}
+      {Pole('rodzaj', 'Rodzaj', p.rodzaj)}{Pole('firma', 'Firma (właściciel)', p.firma)}{Pole('rok', 'Rok produkcji', p.rokProdukcji)}{Pole('paliwo', 'Paliwo', p.paliwo)}
+      {Pole('vin', 'VIN', p.vin, 'sm:col-span-2')}{Pole('dmc', 'DMC [kg]', p.dmc)}{Pole('przebieg', 'Przebieg [km]', p.przebieg)}
+      {Pole('zadanie', 'Przeznaczenie / zadanie', p.zadanie, 'sm:col-span-2')}{Pole('uwagi', 'Uwagi', p.uwagi, 'sm:col-span-2')}
+      <div className="flex items-center gap-3 sm:col-span-4"><button className="przycisk" disabled={trwa}>Zapisz dane</button><Komunikat w={w} /></div>
+    </form>
+  );
+}
+
+export function FormTermin({ pojazdId, typy, dzis }: { pojazdId: string; typy: readonly { kod: string; nazwa: string }[]; dzis: string }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(dodajTermin, {});
+  return (
+    <form action={akcja} key={w.ok} className="grid gap-2 sm:grid-cols-6">
+      <input type="hidden" name="pojazd" value={pojazdId} />
+      <select name="typ" className="pole sm:col-span-2" aria-label="Rodzaj terminu" defaultValue="BT">{typy.map((t) => <option key={t.kod} value={t.kod}>{t.nazwa}</option>)}</select>
+      <input name="data_od" type="date" className="pole" aria-label="Od (data badania / początek polisy)" title="od" defaultValue={dzis} />
+      <input name="data_do" type="date" className="pole" aria-label="Ważne do" title="ważne do" required />
+      <input name="firma" className="pole sm:col-span-2" placeholder="ubezpieczyciel / stacja / leasing" aria-label="Firma" />
+      <input name="numer" className="pole sm:col-span-2" placeholder="nr polisy / umowy" aria-label="Numer" />
+      <input name="koszt" className="pole" placeholder="koszt zł" inputMode="decimal" aria-label="Koszt" />
+      <input name="uwagi" className="pole sm:col-span-2" placeholder="uwagi" aria-label="Uwagi" />
+      <button className="przycisk-jasny" disabled={trwa}>Dodaj termin</button>
+      <div className="sm:col-span-6"><Komunikat w={w} /></div>
+    </form>
+  );
+}
+
+export function FormNaprawa({ pojazdId, kategorie, usterki, dzis }: { pojazdId: string; kategorie: { kod: string; nazwa: string }[]; usterki: { id: number; opis: string }[]; dzis: string }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(dodajNaprawe, {});
+  return (
+    <form action={akcja} key={w.ok} className="grid gap-2 sm:grid-cols-6">
+      <input type="hidden" name="pojazd" value={pojazdId} />
+      <input name="data" type="date" defaultValue={dzis} className="pole" aria-label="Data naprawy" required />
+      <select name="kategoria" className="pole sm:col-span-2" aria-label="Kategoria">{kategorie.map((k) => <option key={k.kod} value={k.kod}>{k.nazwa}</option>)}</select>
+      <input name="warsztat" className="pole sm:col-span-2" placeholder="warsztat / serwis" aria-label="Warsztat" />
+      <input name="przebieg" className="pole" placeholder="przebieg km" inputMode="numeric" aria-label="Przebieg" />
+      <textarea name="zakres" rows={2} className="pole sm:col-span-6" placeholder="zakres prac, części" aria-label="Zakres" required />
+      <input name="koszt" className="pole" placeholder="koszt netto zł" inputMode="decimal" aria-label="Koszt netto" />
+      <input name="faktura" className="pole sm:col-span-2" placeholder="nr faktury" aria-label="Nr faktury" />
+      <input name="plik" type="file" accept=".pdf,image/*" className="pole sm:col-span-3 py-1.5" aria-label="Faktura (PDF lub zdjęcie)" />
+      {usterki.length > 0 && (
+        <fieldset className="sm:col-span-6 text-sm"><legend className="etykieta">Ta naprawa usuwa usterki:</legend>
+          {usterki.map((u) => <label key={u.id} className="mr-4 inline-flex items-center gap-1.5"><input type="checkbox" name="usterka" value={u.id} /> {u.opis}</label>)}
+        </fieldset>
+      )}
+      <div className="flex items-center gap-3 sm:col-span-6"><button className="przycisk-jasny" disabled={trwa}>{trwa ? 'Zapisywanie…' : 'Dodaj naprawę'}</button><Komunikat w={w} /></div>
+    </form>
+  );
+}
+
+export function FormDokument({ pojazdId }: { pojazdId: string }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(dodajDokument, {});
+  return (
+    <form action={akcja} key={w.ok} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="pojazd" value={pojazdId} />
+      <select name="rodzaj" className="pole w-auto" aria-label="Rodzaj dokumentu">
+        <option value="dowod">Dowód rejestracyjny</option><option value="polisa">Polisa</option><option value="umowa">Umowa / leasing</option>
+        <option value="zdjecie">Zdjęcie</option><option value="inne">Inne</option>
+      </select>
+      <input name="nazwa" className="pole w-48" placeholder="opis (opcjonalnie)" aria-label="Opis" />
+      <input name="plik" type="file" accept=".pdf,image/*" className="pole w-64 py-1.5" required aria-label="Plik" />
+      <button className="przycisk-jasny" disabled={trwa}>Wgraj</button>
+      <Komunikat w={w} />
+    </form>
+  );
+}

@@ -1,0 +1,10 @@
+{
+  "name": "MBPROFIT — kierowca",
+  "short_name": "MBPROFIT",
+  "start_url": "/kierowca",
+  "display": "standalone",
+  "background_color": "#f6f7f6",
+  "theme_color": "#0f5e4b",
+  "lang": "pl",
+  "icons": [{ "src": "/ikona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

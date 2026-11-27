@@ -1,0 +1,250 @@
+import { pgTable, text, integer, serial, boolean, timestamp, date, numeric, primaryKey, index, uniqueIndex } from 'drizzle-orm/pg-core';
+
+// ─────────── Słowniki ───────────
+
+/** Pracownicy (kierowcy, ładowacze) — ID z listy kadrowej, np. P001 */
+export const pracownicy = pgTable('pracownicy', {
+  id: text('id').primaryKey(),
+  imie: text('imie').notNull().default(''),
+  nazwisko: text('nazwisko').notNull().default(''),
+  pseudonim: text('pseudonim').notNull().default(''),
+  status: text('status').notNull().default('aktywny'), // aktywny | do_wyjasnienia | wyrejestrowany | zwolniony
+  firma: text('firma').notNull().default(''),
+  umowa: text('umowa').notNull().default(''),
+  stanowisko: text('stanowisko').notNull().default(''),
+  rola: text('rola').notNull().default(''), // kierowca | pomocnik (z rozpiski)
+  telefon: text('telefon').notNull().default(''),
+  aliasy: text('aliasy').notNull().default(''),
+  pinHash: text('pin_hash'), // logowanie kierowcy w aplikacji na telefonie
+  bledneLogowania: integer('bledne_logowania').notNull().default(0),
+  blokadaDo: timestamp('blokada_do', { withTimezone: true }),
+});
+
+export const pojazdy = pgTable('pojazdy', {
+  id: text('id').primaryKey(),
+  nrRej: text('nr_rej').notNull().default(''),
+  marka: text('marka').notNull().default(''),
+  model: text('model').notNull().default(''),
+  rodzaj: text('rodzaj').notNull().default(''),
+  firma: text('firma').notNull().default(''),
+  status: text('status').notNull().default('aktywny'), // aktywny | serwis | nieczynny | sprzedany | wycofany | do_rejestracji | do_odbioru
+  zadanie: text('zadanie').notNull().default(''),
+  rokProdukcji: text('rok_produkcji').notNull().default(''),
+  vin: text('vin').notNull().default(''),
+  paliwo: text('paliwo').notNull().default(''),
+  dataBadania: date('data_badania'),
+  dataOc: date('data_oc'),
+  ubezpieczyciel: text('ubezpieczyciel').notNull().default(''),
+  uwagi: text('uwagi').notNull().default(''),
+  przebieg: integer('przebieg'), // ostatni znany stan licznika (km)
+  przebiegData: date('przebieg_data'),
+  dmc: text('dmc').notNull().default(''),
+});
+
+/** Brygady MPO (np. 32BR) — odbiorcy zgłoszeń bez dostępu do aplikacji */
+export const brygadyMpo = pgTable('brygady_mpo', {
+  kod: text('kod').primaryKey(),
+  grupa: text('grupa').notNull().default(''),
+  aktywna: boolean('aktywna').notNull().default(true),
+});
+
+/** Proste słowniki: sektor, typ_deklaracji, zrodlo, rodzaj, kategoria, powod */
+export const slownik = pgTable('slownik', {
+  typ: text('typ').notNull(),
+  kod: text('kod').notNull(),
+  nazwa: text('nazwa').notNull().default(''),
+  kolejnosc: integer('kolejnosc').notNull().default(0),
+  aktywny: boolean('aktywny').notNull().default(true),
+}, (t) => [primaryKey({ columns: [t.typ, t.kod] })]);
+
+// ─────────── Użytkownicy biura i sesje ───────────
+
+export const uzytkownicy = pgTable('uzytkownicy', {
+  id: serial('id').primaryKey(),
+  login: text('login').notNull(),
+  nazwa: text('nazwa').notNull(),
+  inicjaly: text('inicjaly').notNull().default(''),
+  rola: text('rola').notNull().default('dyspozytor'), // admin | dyspozytor
+  hasloHash: text('haslo_hash').notNull(),
+  aktywny: boolean('aktywny').notNull().default(true),
+  bledneLogowania: integer('bledne_logowania').notNull().default(0),
+  blokadaDo: timestamp('blokada_do', { withTimezone: true }),
+}, (t) => [uniqueIndex('uzytkownicy_login_idx').on(t.login)]);
+
+export const sesje = pgTable('sesje', {
+  tokenHash: text('token_hash').primaryKey(),
+  typ: text('typ').notNull(), // biuro | kierowca
+  uzytkownikId: integer('uzytkownik_id'),
+  pracownikId: text('pracownik_id'),
+  wygasa: timestamp('wygasa', { withTimezone: true }).notNull(),
+});
+
+// ─────────── Zgłoszenia ───────────
+
+export const zgloszenia = pgTable('zgloszenia', {
+  id: serial('id').primaryKey(),
+  rok: integer('rok').notNull(),
+  nr: integer('nr').notNull(),
+  dataPrzyjecia: timestamp('data_przyjecia', { withTimezone: true }).notNull().defaultNow(),
+  dyspozytor: text('dyspozytor').notNull().default(''), // inicjały
+  zglaszajacy: text('zglaszajacy').notNull().default('MPO'),
+  zrodlo: text('zrodlo').notNull().default(''),
+  rodzaj: text('rodzaj').notNull().default(''),
+  kategoria: text('kategoria').notNull().default(''),
+  typDeklaracji: text('typ_deklaracji').notNull().default(''),
+  sektor: text('sektor').notNull().default(''),
+  ulica: text('ulica').notNull().default(''),
+  numer: text('numer').notNull().default(''),
+  miejscowosc: text('miejscowosc').notNull().default('Kraków'),
+  opis: text('opis').notNull().default(''),
+  uwagi: text('uwagi').notNull().default(''),
+  // odbiorca: wewnetrzny (nasz kierowca) | mpo (brygada MPO) | inny (BOK, dział pojemników…)
+  odbiorcaTyp: text('odbiorca_typ').notNull().default('wewnetrzny'),
+  odbiorcaKod: text('odbiorca_kod').notNull().default(''), // kod(y) brygady MPO lub nazwa innego odbiorcy
+  kierowcaId: text('kierowca_id').references(() => pracownicy.id),
+  status: text('status').notNull().default('nowe'), // nowe | przekazane | w_realizacji | zrealizowane | niezrealizowane | zamkniete
+  powod: text('powod').notNull().default(''),
+  termin: date('termin'),
+  dataRealizacji: date('data_realizacji'),
+  odpowiedz: text('odpowiedz').notNull().default(''),
+  zImportu: boolean('z_importu').notNull().default(false),
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+  zmieniono: timestamp('zmieniono', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('zgloszenia_rok_nr_idx').on(t.rok, t.nr),
+  index('zgloszenia_status_idx').on(t.status),
+  index('zgloszenia_kierowca_idx').on(t.kierowcaId),
+  index('zgloszenia_data_idx').on(t.dataPrzyjecia),
+]);
+
+export const zdarzenia = pgTable('zgloszenia_zdarzenia', {
+  id: serial('id').primaryKey(),
+  zgloszenieId: integer('zgloszenie_id').notNull().references(() => zgloszenia.id, { onDelete: 'cascade' }),
+  kiedy: timestamp('kiedy', { withTimezone: true }).notNull().defaultNow(),
+  kto: text('kto').notNull(),
+  typ: text('typ').notNull(), // utworzono | status | przypisano | komentarz | zdjecie | edycja
+  opis: text('opis').notNull().default(''),
+}, (t) => [index('zdarzenia_zgl_idx').on(t.zgloszenieId)]);
+
+export const zdjecia = pgTable('zgloszenia_zdjecia', {
+  id: serial('id').primaryKey(),
+  zgloszenieId: integer('zgloszenie_id').notNull().references(() => zgloszenia.id, { onDelete: 'cascade' }),
+  plik: text('plik').notNull(),
+  kiedy: timestamp('kiedy', { withTimezone: true }).notNull().defaultNow(),
+  kto: text('kto').notNull(),
+});
+
+// ─────────── Urlopy i nieobecności ───────────
+
+export const nieobecnosci = pgTable('nieobecnosci', {
+  id: serial('id').primaryKey(),
+  pracownikId: text('pracownik_id').notNull().references(() => pracownicy.id),
+  typ: text('typ').notNull(), // U | UZ | L4 | X | UB | O (słownik typ_nieobecnosci)
+  od: date('od').notNull(),
+  do: date('do').notNull(),
+  dni: integer('dni').notNull().default(0), // dni robocze w okresie (pn–pt bez świąt)
+  status: text('status').notNull().default('wniosek'), // wniosek | zatwierdzony | odrzucony | anulowany
+  uwagi: text('uwagi').notNull().default(''),
+  zrodlo: text('zrodlo').notNull().default('biuro'), // biuro | kierowca | import
+  utworzyl: text('utworzyl').notNull().default(''),
+  zdecydowal: text('zdecydowal').notNull().default(''),
+  zdecydowano: timestamp('zdecydowano', { withTimezone: true }),
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('nieobecnosci_prac_idx').on(t.pracownikId), index('nieobecnosci_okres_idx').on(t.od, t.do)]);
+
+/** Roczny wymiar urlopu (z kadr / enova) */
+export const limityUrlopow = pgTable('limity_urlopow', {
+  pracownikId: text('pracownik_id').notNull().references(() => pracownicy.id),
+  rok: integer('rok').notNull(),
+  przysluguje: integer('przysluguje').notNull().default(0),
+  zalegle: integer('zalegle').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.pracownikId, t.rok] })]);
+
+// ─────────── Rozpiska dzienna ───────────
+
+export const rozpiski = pgTable('rozpiski', {
+  data: date('data').primaryKey(),
+  status: text('status').notNull().default('robocza'), // robocza | opublikowana
+  uwagi: text('uwagi').notNull().default(''),
+  zmienil: text('zmienil').notNull().default(''),
+  zmieniono: timestamp('zmieniono', { withTimezone: true }).notNull().defaultNow(),
+  opublikowal: text('opublikowal').notNull().default(''),
+  opublikowano: timestamp('opublikowano', { withTimezone: true }),
+});
+
+/** Wiersz rozpiski: stanowisko pracy w sekcji (rejon / trasa) + auto + skład */
+export const rozpiskaPozycje = pgTable('rozpiska_pozycje', {
+  id: serial('id').primaryKey(),
+  data: date('data').notNull().references(() => rozpiski.data, { onDelete: 'cascade' }),
+  sekcja: text('sekcja').notNull(), // słownik „sekcja”: P, S, W, BIO, N, K, B, I
+  kolejnosc: integer('kolejnosc').notNull().default(0),
+  nazwa: text('nazwa').notNull().default(''), // rejon / trasa, np. „11”, „s1”, „bio S2”
+  pojazdId: text('pojazd_id').references(() => pojazdy.id),
+  kierowcaId: text('kierowca_id').references(() => pracownicy.id),
+  pomocnik1Id: text('pomocnik1_id').references(() => pracownicy.id),
+  pomocnik2Id: text('pomocnik2_id').references(() => pracownicy.id),
+  pomocnik3Id: text('pomocnik3_id').references(() => pracownicy.id),
+  uwagi: text('uwagi').notNull().default(''),
+}, (t) => [index('rozpiska_pozycje_data_idx').on(t.data)]);
+
+// ─────────── Flota ───────────
+
+/** Terminy pojazdu z historią: BT (badanie techniczne), OC, AC, LEASING, TACHO (legalizacja), UDT, INNE */
+export const pojazdyTerminy = pgTable('pojazdy_terminy', {
+  id: serial('id').primaryKey(),
+  pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
+  typ: text('typ').notNull(),
+  dataOd: date('data_od'),
+  dataDo: date('data_do').notNull(),
+  numer: text('numer').notNull().default(''), // nr polisy / umowy
+  firma: text('firma').notNull().default(''), // ubezpieczyciel / leasingodawca / stacja
+  koszt: numeric('koszt', { precision: 12, scale: 2 }),
+  uwagi: text('uwagi').notNull().default(''),
+  utworzyl: text('utworzyl').notNull().default(''),
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('pojazdy_terminy_poj_idx').on(t.pojazdId, t.typ)]);
+
+export const naprawy = pgTable('naprawy', {
+  id: serial('id').primaryKey(),
+  pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
+  data: date('data').notNull(),
+  przebieg: integer('przebieg'),
+  warsztat: text('warsztat').notNull().default(''),
+  kategoria: text('kategoria').notNull().default('naprawa'), // serwis_okresowy | naprawa | opony | blacharka | przeglad | inne
+  zakres: text('zakres').notNull().default(''),
+  kosztNetto: numeric('koszt_netto', { precision: 12, scale: 2 }),
+  nrFaktury: text('nr_faktury').notNull().default(''),
+  utworzyl: text('utworzyl').notNull().default(''),
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('naprawy_poj_idx').on(t.pojazdId, t.data)]);
+
+export const usterki = pgTable('usterki', {
+  id: serial('id').primaryKey(),
+  pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
+  zglosilPracownikId: text('zglosil_pracownik_id').references(() => pracownicy.id),
+  zglosil: text('zglosil').notNull().default(''),
+  opis: text('opis').notNull(),
+  pilne: boolean('pilne').notNull().default(false), // auto nie powinno wyjechać
+  status: text('status').notNull().default('nowa'), // nowa | w_naprawie | usunieta | odrzucona
+  naprawaId: integer('naprawa_id').references(() => naprawy.id, { onDelete: 'set null' }),
+  uwagi: text('uwagi').notNull().default(''),
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+  zamknieto: timestamp('zamknieto', { withTimezone: true }),
+}, (t) => [index('usterki_poj_idx').on(t.pojazdId, t.status)]);
+
+/** Dokumenty i zdjęcia pojazdu (skan dowodu, polisa, faktura za naprawę) */
+export const pojazdyPliki = pgTable('pojazdy_pliki', {
+  id: serial('id').primaryKey(),
+  pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
+  naprawaId: integer('naprawa_id').references(() => naprawy.id, { onDelete: 'cascade' }),
+  usterkaId: integer('usterka_id').references(() => usterki.id, { onDelete: 'cascade' }),
+  rodzaj: text('rodzaj').notNull().default('inne'), // dowod | polisa | faktura | zdjecie | umowa | inne
+  nazwa: text('nazwa').notNull().default(''),
+  plik: text('plik').notNull(),
+  kto: text('kto').notNull().default(''),
+  kiedy: timestamp('kiedy', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Zgloszenie = typeof zgloszenia.$inferSelect;
+export type Nieobecnosc = typeof nieobecnosci.$inferSelect;
+export type Pracownik = typeof pracownicy.$inferSelect;

@@ -1,0 +1,18 @@
+# Dane firmy (pracownicy, adresy mieszkańców, urlopy) — NIGDY do repozytorium
+dane/zrodla/
+dane/slowniki/*
+!dane/slowniki/.gitkeep
+dane/poprawki/
+# robocza instrukcja z nazwiskami pracowników
+POPRAWKI.md
+
+# Aplikacja: lokalna baza, pliki, sekrety, zależności
+system/.data/
+system/uploads/
+**/.env*
+!**/.env.example
+node_modules/
+system/.next/
+
+# Ustawienia narzędzi lokalnych
+.claude/settings.local.json

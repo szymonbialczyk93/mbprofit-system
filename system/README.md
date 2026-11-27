@@ -1,0 +1,133 @@
+# MBPROFIT: system operacyjny
+
+Aplikacja webowa dla biura (komputer) i kierowców (telefon).
+
+**Gotowe moduły:** zgłoszenia, rozpiska dzienna z historią obecności, urlopy i nieobecności, flota (terminy, naprawy, usterki, koszty), statystyki, słowniki (pracownicy z PIN-ami, brygady MPO, kategorie), konta biura.
+**Stan:** prototyp działający lokalnie, przed pilotażem z biurem i wdrożeniem na serwer. Plan kolejnych kroków jest w `../PLAN_DZIALANIA.md`.
+
+## Uruchomienie lokalne
+
+Wymagany jest Node.js 20.9+. Docker i PostgreSQL nie są potrzebne, bo lokalnie działa PGlite (PostgreSQL w pliku `.data/pglite`).
+
+```powershell
+cd C:\Users\Szymo\apka\system
+npm install
+npm run db:setup   # migracje + import słowników, dziennika, urlopów, rozpiski, terminów floty + konto „admin”
+npm run dev        # http://localhost:3000
+```
+
+- **Panel biura:** http://localhost:3000. Login `admin`, hasło startowe jest w pliku `system/.env.local`. **Po pierwszym logowaniu zmień hasło** (kliknij nazwę użytkownika w prawym górnym rogu) i usuń linie `ADMIN_…` z `.env.local`.
+- **Kierowca:** http://localhost:3000/kierowca. Najpierw nadaj PIN w **Słowniki → Pracownicy i PIN-y**.
+
+> `npm run db:setup` i `npm run dev` nie mogą działać jednocześnie, bo lokalna baza jest w pliku. Przed ponownym importem zatrzymaj serwer.
+> **Baza jest źródłem prawdy.** Ponowne `npm run db:setup` tylko dodaje nowych pracowników i pojazdy, a zmian wprowadzonych w aplikacji nie rusza. Nadpisanie danymi z CSV wymaga świadomej flagi: `npm run db:setup -- --nadpisz`. Zgłoszenia, urlopy z TeamUp, rozpiska z Excela i terminy floty są importowane tylko do pustych tabel.
+> Pełny reset: zatrzymaj serwer, usuń folder `.data`, usuń linie `ADMIN_…` z `.env.local` i uruchom `npm run db:setup`.
+
+## Moduły
+
+### Zgłoszenia
+
+| Kto | Co robi |
+|---|---|
+| Dyspozytor | **Zgłoszenia → Nowe**: adres (podpowiedzi ulic z historii), opis, sektor, typ deklaracji. Kategoria uzupełnia się sama z opisu. Odbiorca: **nasz kierowca** (zgłoszenie pojawia się w jego telefonie; nieobecni dziś są oznaczeni), **brygada MPO** (tylko rejestracja, np. `32BR`) albo **inny** (BOK, dział MPO). |
+| Kierowca | Loguje się PIN-em na telefonie. Widzi swoje otwarte zgłoszenia (lista odświeża się co minutę), może nawigować do adresu, oznaczyć **Zrobione** albo **Nie da się** (z powodem), dodać zdjęcie i komentarz. |
+| Biuro | Widoki: otwarte, **zaległe** (po terminie), nieprzypisane. Historia zmian, zdjęcia, odpowiedź zwrotna do zgłaszającego, zamknięcie zgłoszenia. |
+| Zarząd | **Statystyki**: liczba zgłoszeń, % realizacji, czas realizacji, podział na miesiące, kategorie, sektory, brygady MPO, adresy powtarzające się. |
+
+Import dziennika Excel:
+- **Daty bez roku** („01.12”) dostają najpóźniejszy rok, w którym data nie wypada w przyszłości (grudzień 2025 do listopada 2026).
+- **Zgłoszenia starsze niż 14 dni bez statusu** w arkuszu dostają status „Zamknięte” z adnotacją „import: brak statusu w arkuszu”, żeby nie zaśmiecały listy otwartych.
+
+### Rozpiska dzienna
+
+| Kto | Co robi |
+|---|---|
+| Biuro | Domyślnie na **jutro**. „Utwórz jako kopię z …” przenosi rejony, auta i składy z ostatniej rozpiski. Sekcje: Pojemniki, Śmieciarki, Worki szkło/bio, Niepołomice, Kłaj, Baza, Inne. **Publikacja** (błędy blokują, można „mimo to”), **wydruk**, **kopiuj tekst** na komunikator. **Historia obecności**: miesięczna siatka liczona z rozpisek i urlopów (zastępuje arkusze miesięczne). |
+| Kierowca | Na górze ekranu w telefonie: przydział na dziś i jutro (sekcja, rejon, auto, z kim), gdy rozpiska jest opublikowana. |
+
+**Walidacja na żywo:**
+
+| Błędy | Ostrzeżenia |
+|---|---|
+| osoba na urlopie, L4 albo z nagłą nieobecnością | niezatwierdzony wniosek urlopowy |
+| osoba wpisana dwa razy | badanie lub OC kończy się w ciągu 7 dni |
+| auto w serwisie, nieczynne, nieodebrane, niezarejestrowane | to samo auto w kilku wierszach |
+| nieważne badanie techniczne lub OC | auto bez kierowcy, kierowca bez auta |
+| **otwarta pilna usterka** zgłoszona przez kierowcę | ładowacz wpisany jako kierowca |
+
+Panel boczny pokazuje nieobecnych (z przyciskiem „usuń z rozpiski”) i osoby bez przydziału.
+
+### Urlopy i nieobecności
+
+| Kto | Co robi |
+|---|---|
+| Biuro | **Kalendarz dostępności** (miesiąc × pracownicy, liczba nieobecnych i dostępnych na każdy dzień), **wnioski** do zatwierdzenia z podglądem salda, dodawanie nieobecności, **limity i saldo** (wymiar i zaległy, wykorzystane, zaplanowane, na żądanie x/4). System blokuje nakładające się wpisy i ostrzega o przekroczeniu limitu. |
+| Kierowca | **🌴 Urlop** na telefonie: saldo, wniosek (urlop, na żądanie, L4, okolicznościowy, bezpłatny), anulowanie wniosku przed decyzją. |
+
+Dni są liczone jako robocze: pn–pt bez świąt ustawowych, z Wigilią od 2025 r.
+
+### Flota
+
+| Kto | Co robi |
+|---|---|
+| Biuro: **Pojazdy** | Lista z kolorowymi terminami badania i OC, liczbą otwartych usterek i kosztem napraw w roku. Dodawanie nowego pojazdu. |
+| Biuro: **karta pojazdu** | Kafelki terminów (badanie, OC, AC, leasing, tachograf, UDT), **historia terminów** (firma, nr polisy, koszt), **naprawy** (warsztat, kategoria, przebieg, koszt netto, faktura PDF/zdjęcie; naprawa może zamknąć usterki), **usterki**, **dokumenty** (dowód, polisa, umowa), edycja danych i przebiegu. |
+| Biuro: **Terminy** | Terminy po czasie i kończące się w ciągu 30, 60 albo 90 dni, dla całej floty. |
+| Biuro: **Usterki** | Zgłoszenia od kierowców i biura; status nowa → w naprawie → usunięta / odrzucona; pilne na górze. |
+| Biuro: **Koszty** | Najdroższe pojazdy w roku, naprawy według kategorii, tabela: naprawy + koszty terminów (OC, AC, badania), km w roku, zł/km. |
+| Kierowca | **🔧** w telefonie: zgłoszenie usterki auta (domyślnie auto z dzisiejszej rozpiski), opcja „pilne — auto nie powinno jeździć”, zdjęcie. |
+
+- **Daty badania i OC** w pojeździe są liczone z najnowszego terminu danego typu. Z tych dat korzysta walidacja rozpiski. Daty wpisuje się wyłącznie przez Terminy w karcie pojazdu, żeby zachować historię.
+- **Liczniki w menu:** przy „Flota” liczba terminów po czasie i otwartych usterek.
+- **Przypomnienia e-mail** (`/api/cron/przypomnienia`) obejmują terminy po czasie i takie, do których zostało 30, 14, 7, 3 lub 1 dzień, oraz otwarte pilne usterki. Działają po skonfigurowaniu poczty i crona na serwerze (zmienne niżej). **Nie były jeszcze testowane z prawdziwą pocztą.**
+
+## Zmienne środowiskowe (serwer)
+
+| Zmienna | Do czego |
+|---|---|
+| `DATABASE_URL` | `postgres://…` na serwerze; lokalnie puste (PGlite) |
+| `UPLOADS_DIR` | folder na zdjęcia i dokumenty (domyślnie `uploads/`) |
+| `APP_URL` | adres aplikacji w treści maili, np. `https://system.mbprofit.pl` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | wysyłka maili, np. Microsoft 365: `smtp.office365.com`, port `587` |
+| `FLOTA_EMAIL` | odbiorcy przypomnień floty (kilka po przecinku) |
+| `CRON_SECRET` | losowy klucz (min. 16 znaków) wymagany do wywołania przypomnień |
+
+## Struktura
+
+```
+src/
+  app/(biuro)/        panel biura: zgloszenia, rozpiska, urlopy, flota, statystyki, slowniki, uzytkownicy, konto
+  app/kierowca/       widok telefonu: zgłoszenia, przydział z rozpiski, urlop, usterka
+  app/api/zdjecia/    zdjęcia do zgłoszeń (biuro i właściwy kierowca)
+  app/api/pliki/      dokumenty pojazdów (tylko biuro)
+  app/api/cron/       przypomnienia e-mail (wywoływane z crona, z kluczem)
+  db/schema.ts        model danych (Drizzle ORM)
+  lib/                logowanie, słowniki, zapytania, walidacja rozpiski, dni robocze, flota, zapis plików, poczta
+scripts/setup.ts      migracje i import danych
+drizzle/              migracje SQL (zmiana schematu: edytuj schema.ts, potem `npm run db:generate`)
+uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią zapasową)
+```
+
+## Bezpieczeństwo
+
+- Hasła i PIN-y są hashowane (scrypt). Konto blokuje się na 15 minut po 5 błędnych próbach.
+- Sesje są przechowywane w bazie, a ciasteczko ma flagę `httpOnly` (na serwerze także `secure`).
+- Kierowca widzi tylko zgłoszenia przypisane do siebie i tylko swoje zdjęcia. Dokumenty pojazdów widzi tylko biuro.
+- Typ wgrywanego pliku jest sprawdzany po zawartości (JPG, PNG, PDF), a nie po nazwie.
+- Dane osobowe (adresy mieszkańców, pracownicy): baza i pliki pozostają na Waszym serwerze w EU.
+
+## Znane braki
+
+- Menu górne nie mieści się w wąskim oknie (sprawdzone przy 800 px: „Wyloguj” jest ucięte).
+- Brak powiadomień push i SMS dla kierowców: lista w telefonie odświeża się co minutę.
+- Przypomnienia e-mail czekają na konfigurację poczty na serwerze.
+- Kody brygad wewnętrznych odłożone: rejony w rozpisce są zwykłym tekstem.
+
+## Wdrożenie na VPS (OVH)
+
+Szczegółowy plan jest w `../PLAN_DZIALANIA.md` (etap B). W skrócie:
+
+1. VPS z Ubuntu 24.04, Node.js 22 LTS i PostgreSQL 16.
+2. Zmienne z tabeli wyżej w pliku `.env` na serwerze, potem `npm ci && npm run build && npm run db:setup`.
+3. `npm start` jako usługa systemd, przed nią Caddy z automatycznym HTTPS, np. `system.mbprofit.pl`.
+4. Cron: przypomnienia floty codziennie o 6:00 i kopia bazy (`pg_dump`) z folderem `uploads/` co noc, pobierana przez NAS.
