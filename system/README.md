@@ -31,7 +31,7 @@ npm run dev        # http://localhost:3000
 |---|---|
 | Dyspozytor | **Zgłoszenia → Nowe**: adres (podpowiedzi ulic z historii), opis, sektor, typ deklaracji. Kategoria uzupełnia się sama z opisu. Odbiorca: **nasz kierowca** (zgłoszenie pojawia się w jego telefonie; nieobecni dziś są oznaczeni), **brygada MPO** (tylko rejestracja, np. `32BR`) albo **inny** (BOK, dział MPO). |
 | Kierowca | Loguje się PIN-em na telefonie. Widzi swoje otwarte zgłoszenia (lista odświeża się co minutę), może nawigować do adresu, oznaczyć **Zrobione** albo **Nie da się** (z powodem), dodać zdjęcie i komentarz. |
-| Biuro | Widoki: otwarte, **zaległe** (po terminie), nieprzypisane. Historia zmian, zdjęcia, odpowiedź zwrotna do zgłaszającego, zamknięcie zgłoszenia. |
+| Biuro | Widoki: otwarte, **zaległe** (po terminie), nieprzypisane. Historia zmian, zdjęcia, odpowiedź zwrotna do zgłaszającego, zamknięcie zgłoszenia. **⬇ Eksport do Excela**: plik CSV (średnik, UTF-8 z BOM) z bieżącymi filtrami listy, maks. 50 000 wierszy. |
 | Zarząd | **Statystyki**: liczba zgłoszeń, % realizacji, czas realizacji, podział na miesiące, kategorie, sektory, brygady MPO, adresy powtarzające się. |
 
 Import dziennika Excel:
@@ -81,11 +81,30 @@ Dni są liczone jako robocze: pn–pt bez świąt ustawowych, z Wigilią od 2025
 - **Liczniki w menu:** przy „Flota” liczba terminów po czasie i otwartych usterek.
 - **Przypomnienia e-mail** (`/api/cron/przypomnienia`) obejmują terminy po czasie i takie, do których zostało 30, 14, 7, 3 lub 1 dzień, oraz otwarte pilne usterki. Działają po skonfigurowaniu poczty i crona na serwerze (zmienne niżej). **Nie były jeszcze testowane z prawdziwą pocztą.**
 
+## Przeniesienie danych na serwer
+
+Dane wpisane w aplikacji (PIN-y, rozpiski, urlopy, terminy, naprawy, zmiany w zgłoszeniach) przenosi się skryptem, a nie ponownym importem z CSV:
+
+```powershell
+npm run db:eksport                        # lokalna baza → ..\dane\eksport\baza-RRRR-MM-DD.json
+```
+
+Na serwerze, z ustawionym `DATABASE_URL`, na **nowej, pustej** bazie (bez wcześniejszego `db:setup`):
+
+```bash
+npm run db:import -- /sciezka/baza-RRRR-MM-DD.json
+```
+
+- **Co przenosi:** wszystkie tabele z wyjątkiem sesji logowania, razem z kontami biura (z dotychczasowymi hasłami). Identyfikatory i liczniki zostają zachowane.
+- **Zabezpieczenie:** import odmawia działania, jeśli którakolwiek tabela nie jest pusta.
+- **Zdjęcia i dokumenty:** folder `uploads/` trzeba skopiować osobno (np. `scp -r`).
+- **Plik eksportu zawiera dane osobowe:** nie wysyłaj go mailem, przenieś bezpośrednio na serwer i usuń po imporcie. Folder `dane/eksport/` jest wykluczony z repozytorium.
+
 ## Zmienne środowiskowe (serwer)
 
 | Zmienna | Do czego |
 |---|---|
-| `DATABASE_URL` | `postgres://…` na serwerze; lokalnie puste (PGlite) |
+| `DATABASE_URL` | `postgres://…` na serwerze; lokalnie puste (PGlite). Wzór wszystkich zmiennych: `.env.example` |
 | `UPLOADS_DIR` | folder na zdjęcia i dokumenty (domyślnie `uploads/`) |
 | `APP_URL` | adres aplikacji w treści maili, np. `https://system.mbprofit.pl` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | wysyłka maili, np. Microsoft 365: `smtp.office365.com`, port `587` |
@@ -101,9 +120,11 @@ src/
   app/api/zdjecia/    zdjęcia do zgłoszeń (biuro i właściwy kierowca)
   app/api/pliki/      dokumenty pojazdów (tylko biuro)
   app/api/cron/       przypomnienia e-mail (wywoływane z crona, z kluczem)
+  app/api/eksport/    eksport zgłoszeń do CSV (tylko biuro)
   db/schema.ts        model danych (Drizzle ORM)
   lib/                logowanie, słowniki, zapytania, walidacja rozpiski, dni robocze, flota, zapis plików, poczta
-scripts/setup.ts      migracje i import danych
+scripts/setup.ts      migracje i import danych z arkuszy (pierwsze uruchomienie)
+scripts/przenies-dane.ts  eksport / import całej bazy (przeniesienie na serwer)
 drizzle/              migracje SQL (zmiana schematu: edytuj schema.ts, potem `npm run db:generate`)
 uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią zapasową)
 ```
@@ -118,7 +139,6 @@ uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią za
 
 ## Znane braki
 
-- Menu górne nie mieści się w wąskim oknie (sprawdzone przy 800 px: „Wyloguj” jest ucięte).
 - Brak powiadomień push i SMS dla kierowców: lista w telefonie odświeża się co minutę.
 - Przypomnienia e-mail czekają na konfigurację poczty na serwerze.
 - Kody brygad wewnętrznych odłożone: rejony w rozpisce są zwykłym tekstem.

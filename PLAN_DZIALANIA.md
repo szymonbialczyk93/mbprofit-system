@@ -72,7 +72,7 @@ Stan: działa lokalnie (`system/`, instrukcja w `system/README.md`). Zaimportowa
   - „zrealizowane” albo „niezrealizowane” z powodem, zdjęcie i komentarz.
 - Odpowiedź zwrotna do zgłaszającego i zamknięcie zgłoszenia.
 - **Statystyki:** według sektora, brygady (nasze i MPO osobno), kategorii, źródła i dyspozytora, czas realizacji, adresy powtarzające się.
-- Import dziennika 2026 (4578 zgłoszeń) i arkusza konsorcjum 2025.
+- Import dziennika 2026 (4578 zgłoszeń). Arkusz konsorcjum 2025 nie jest importowany.
 - Eksport do Excela.
 
 **Gotowe, gdy:** dyspozytorzy przez 2 tygodnie pracują tylko w systemie, a zgłoszenia nie są już przekazywane przez Messengera.
@@ -132,9 +132,9 @@ Kolejność: **A → B → C**, potem D, gdy będzie Microsoft 365. Etap E (kopi
 
 | # | Zadanie | Kto | Gotowe, gdy |
 |---|---|---|---|
-| A1 | **Repozytorium Git** (prywatny GitHub) i pierwszy commit kodu. Dane osobowe (`dane/zrodla`, `.data`, `uploads`, `.env*`) są wykluczone w `.gitignore` | Ty zakładasz repozytorium, Claude robi commit | kod jest w repozytorium, każda zmiana to commit |
-| A2 | Poprawki z prototypu: menu w wąskim oknie, **eksport zgłoszeń do Excela** (z Fazy 1), import arkusza „Zgłoszenia z konsorcjum 2025” | Claude | eksport otwiera się w Excelu, menu mieści się w oknie 800 px |
-| A3 | **Skrypt przeniesienia danych** z lokalnej bazy na serwer (PIN-y, rozpiski, urlopy, terminy i naprawy wpisane lokalnie nie mogą przepaść) | Claude | próbne przeniesienie na czystą bazę daje te same liczby rekordów |
+| A1 | **Repozytorium Git** i pierwszy commit kodu. Dane osobowe (`dane/zrodla`, `dane/slowniki`, `dane/poprawki`, `dane/eksport`, `POPRAWKI.md`, `.data`, `uploads`, `.env*`) są wykluczone w `.gitignore`. ✅ **Lokalnie gotowe (27.11)**; brakuje zdalnego repozytorium na GitHubie | Ty zakładasz prywatne repozytorium na GitHubie, Claude je podłącza | kod jest w repozytorium, każda zmiana to commit |
+| A2 | ✅ Poprawki z prototypu: menu w wąskim oknie, **eksport zgłoszeń do Excela** (z Fazy 1). Arkusza „Zgłoszenia z konsorcjum 2025” nie importujemy (decyzja z 27.11.2026) | Claude | ✅ eksport (CSV z BOM) otwiera się w Excelu, menu mieści się w oknie 800 px |
+| A3 | ✅ **Skrypt przeniesienia danych** z lokalnej bazy na serwer: `npm run db:eksport` / `db:import` (opis w `system/README.md`) | Claude | ✅ próbne przeniesienie na czystą bazę: wszystkie 16 tabel z tymi samymi liczbami rekordów, liczniki id poprawne |
 | A4 | Dane w systemie: konta dyspozytorów (inicjały RM, AN, ŁM…), wymiar urlopów, decyzja o 17 starych wnioskach z TeamUp, 11 nierozpoznanych osób w rozpisce z 27.11, pseudonimy | biuro | zakładki Urlopy → Limity i Rozpiska nie mają braków |
 | A5 | Odpowiedzi na [otwarte pytania](#otwarte-pytania) (skróty DJ/DW/DM/DB, sektory, kategorie zgłoszeń) | Ty / biuro | słowniki zatwierdzone |
 

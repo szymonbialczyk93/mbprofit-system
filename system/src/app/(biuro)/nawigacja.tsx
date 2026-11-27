@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 export function Nawigacja({ linki }: { linki: { href: string; nazwa: string; licznik?: number; tytul?: string }[] }) {
   const path = usePathname();
   return (
-    <nav className="flex gap-1 text-sm">
+    <nav className="flex flex-wrap gap-1 text-sm">
       {linki.map((l) => {
         const aktywny = path.startsWith(l.href);
         return (

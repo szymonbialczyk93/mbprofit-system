@@ -27,7 +27,9 @@ export default async function Zgloszenia(props: PageProps<'/zgloszenia'>) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">Zgłoszenia</h1>
-        <Link href="/zgloszenia/nowe" className="przycisk ml-auto">+ Nowe zgłoszenie</Link>
+        <a href={`/api/eksport/zgloszenia?${new URLSearchParams(Object.entries({ ...f, widok, strona: undefined }).filter(([, v]) => v) as [string, string][])}`}
+          className="przycisk-jasny ml-auto" title="Pobierz zgłoszenia z bieżącymi filtrami (plik otwiera się w Excelu)">⬇ Eksport do Excela</a>
+        <Link href="/zgloszenia/nowe" className="przycisk">+ Nowe zgłoszenie</Link>
       </div>
 
       <nav className="flex flex-wrap gap-1 border-b border-zinc-200">

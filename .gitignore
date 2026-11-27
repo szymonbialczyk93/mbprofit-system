@@ -16,3 +16,4 @@ system/.next/
 
 # Ustawienia narzędzi lokalnych
 .claude/settings.local.json
+dane/eksport/

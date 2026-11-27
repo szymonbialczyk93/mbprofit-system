@@ -20,11 +20,11 @@ export default async function BiuroLayout({ children }: { children: React.ReactN
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4">
+        <div className="mx-auto flex min-h-14 max-w-[96rem] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
           <Link href="/zgloszenia" className="flex items-center gap-2 font-semibold">
             <img src="/ikona.svg" alt="" className="h-7 w-7" /> MBPROFIT
           </Link>
-          <Nawigacja linki={linki} />
+          <div className="order-3 w-full lg:order-none lg:w-auto"><Nawigacja linki={linki} /></div>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <Link href="/konto" className="text-zinc-600 hover:text-zinc-900" title="Moje konto">{u.nazwa}</Link>
             <form action={wylogujBiuro}><button className="text-zinc-500 hover:text-zinc-900">Wyloguj</button></form>
