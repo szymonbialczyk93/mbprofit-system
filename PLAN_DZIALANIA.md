@@ -132,7 +132,7 @@ Kolejność: **A → B → C**, potem D, gdy będzie Microsoft 365. Etap E (kopi
 
 | # | Zadanie | Kto | Gotowe, gdy |
 |---|---|---|---|
-| A1 | **Repozytorium Git** i pierwszy commit kodu. Dane osobowe (`dane/zrodla`, `dane/slowniki`, `dane/poprawki`, `dane/eksport`, `POPRAWKI.md`, `.data`, `uploads`, `.env*`) są wykluczone w `.gitignore`. ✅ **Lokalnie gotowe (27.11)**; brakuje zdalnego repozytorium na GitHubie | Ty zakładasz prywatne repozytorium na GitHubie, Claude je podłącza | kod jest w repozytorium, każda zmiana to commit |
+| A1 | **Repozytorium Git** i pierwszy commit kodu. Dane osobowe (`dane/zrodla`, `dane/slowniki`, `dane/poprawki`, `dane/eksport`, `POPRAWKI.md`, `.data`, `uploads`, `.env*`) są wykluczone w `.gitignore`. ✅ **Gotowe (27.11)**: prywatne repozytorium `github.com/szymonbialczyk93/mbprofit-system`, gałąź `main` | Ty / Claude | kod jest w repozytorium, każda zmiana to commit |
 | A2 | ✅ Poprawki z prototypu: menu w wąskim oknie, **eksport zgłoszeń do Excela** (z Fazy 1). Arkusza „Zgłoszenia z konsorcjum 2025” nie importujemy (decyzja z 27.11.2026) | Claude | ✅ eksport (CSV z BOM) otwiera się w Excelu, menu mieści się w oknie 800 px |
 | A3 | ✅ **Skrypt przeniesienia danych** z lokalnej bazy na serwer: `npm run db:eksport` / `db:import` (opis w `system/README.md`) | Claude | ✅ próbne przeniesienie na czystą bazę: wszystkie 16 tabel z tymi samymi liczbami rekordów, liczniki id poprawne |
 | A4 | Dane w systemie: konta dyspozytorów (inicjały RM, AN, ŁM…), wymiar urlopów, decyzja o 17 starych wnioskach z TeamUp, 11 nierozpoznanych osób w rozpisce z 27.11, pseudonimy | biuro | zakładki Urlopy → Limity i Rozpiska nie mają braków |
