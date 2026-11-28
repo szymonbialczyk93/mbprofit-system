@@ -30,6 +30,7 @@ export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, Osob
     for (const id of osobyWiersza(w)) {
       const n = nieob[id];
       const kto = osoby.get(id)?.etykieta ?? id;
+      if (!osoby.has(id)) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${id}: pracownik nieaktywny lub nie istnieje` });
       if (!n) continue;
       if (n.status === 'zatwierdzony' || n.typ === 'L4' || n.typ === 'X') problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${kto}: nieobecny (${n.typ}, ${n.od} – ${n.do})` });
       else problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${kto}: złożył wniosek ${n.typ} na ten dzień (niezatwierdzony)` });
@@ -39,6 +40,7 @@ export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, Osob
     }
     if (w.pojazdId) {
       const p = pojazdy.get(w.pojazdId);
+      if (!p) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${w.pojazdId}: pojazd niedostępny lub nie istnieje` });
       if (p) {
         if (NIEDOSTEPNE_AUTA[p.status]) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${p.nrRej}: auto ${NIEDOSTEPNE_AUTA[p.status]}` });
         if (p.usterkaPilna) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${p.nrRej}: pilna usterka — ${p.usterkaPilna}` });

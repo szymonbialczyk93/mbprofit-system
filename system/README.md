@@ -2,7 +2,7 @@
 
 Aplikacja webowa dla biura (komputer) i kierowców (telefon).
 
-**Gotowe moduły:** zgłoszenia, rozpiska dzienna z historią obecności, urlopy i nieobecności, flota (terminy, naprawy, usterki, koszty), statystyki, słowniki (pracownicy z PIN-ami, brygady MPO, kategorie), konta biura.
+**Gotowe moduły:** zgłoszenia, rozpiska dzienna z historią obecności, urlopy i nieobecności, flota (terminy, naprawy, usterki, koszty), statystyki, słowniki (dodawanie pracowników i PIN-y, brygady MPO, kategorie), konta biura.
 **Stan:** prototyp działający lokalnie, przed pilotażem z biurem i wdrożeniem na serwer. Plan kolejnych kroków jest w `../PLAN_DZIALANIA.md`.
 
 ## Uruchomienie lokalne
@@ -18,6 +18,7 @@ npm run dev        # http://localhost:3000
 
 - **Panel biura:** http://localhost:3000. Login `admin`, hasło startowe jest w pliku `system/.env.local`. **Po pierwszym logowaniu zmień hasło** (kliknij nazwę użytkownika w prawym górnym rogu) i usuń linie `ADMIN_…` z `.env.local`.
 - **Kierowca:** http://localhost:3000/kierowca. Najpierw nadaj PIN w **Słowniki → Pracownicy i PIN-y**.
+- **Nowy pracownik:** dodaj go w **Słowniki → Pracownicy i PIN-y**, bez importu CSV. ID jest nadawane automatycznie; dostęp do telefonu wymaga osobnego nadania PIN-u. Status `zwolniony` lub `wyrejestrowany` usuwa PIN i sesje kierowcy; powrót do aktywności wymaga nowego PIN-u. Zmiana lub usunięcie PIN-u wylogowuje dotychczasowe sesje.
 
 > `npm run db:setup` i `npm run dev` nie mogą działać jednocześnie, bo lokalna baza jest w pliku. Przed ponownym importem zatrzymaj serwer.
 > **Baza jest źródłem prawdy.** Ponowne `npm run db:setup` tylko dodaje nowych pracowników i pojazdy, a zmian wprowadzonych w aplikacji nie rusza. Nadpisanie danymi z CSV wymaga świadomej flagi: `npm run db:setup -- --nadpisz`. Zgłoszenia, urlopy z TeamUp, rozpiska z Excela i terminy floty są importowane tylko do pustych tabel.
@@ -51,7 +52,7 @@ Import dziennika Excel:
 
 | Kto | Co robi |
 |---|---|
-| Biuro | Domyślnie na **jutro**. „Utwórz jako kopię z …” przenosi rejony, auta i składy z ostatniej rozpiski. Sekcje: Pojemniki, Śmieciarki, Worki szkło/bio, Niepołomice, Kłaj, Baza, Inne. **Publikacja** (błędy blokują, można „mimo to”), **wydruk**, **kopiuj tekst** na komunikator. **Historia obecności**: miesięczna siatka liczona z rozpisek i urlopów (zastępuje arkusze miesięczne). |
+| Biuro | Domyślnie na **jutro**. „Utwórz jako kopię z …” przenosi rejony, auta i składy z ostatniej rozpiski. Sekcje: Pojemniki, Śmieciarki, Worki szkło/bio, Niepołomice, Kłaj, Baza, Inne. **Publikacja** (błędy zawsze blokują; błędny zapis opublikowanej rozpiski jest odrzucany i kierowcy zachowują ostatnią poprawną wersję), **wydruk**, **kopiuj tekst** na komunikator. **Historia obecności**: miesięczna siatka liczona z rozpisek i urlopów (zastępuje arkusze miesięczne). |
 | Kierowca | Na górze ekranu w telefonie: przydział na dziś i jutro (sekcja, rejon, auto, z kim), gdy rozpiska jest opublikowana. |
 
 **Walidacja na żywo:**

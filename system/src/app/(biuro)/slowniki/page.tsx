@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pracownicy, slownik, brygadyMpo } from '@/db/schema';
-import { ustawPin, zapiszPracownika, zapiszPozycje, usunPozycje } from './actions';
+import { statusPozwalaNaLogowanie } from '@/lib/pracownicy';
+import { zapiszPozycje, usunPozycje } from './actions';
+import { NowyPracownik, DanePracownika, PinPracownika } from './formularze';
 
 export const metadata = { title: 'Słowniki' };
 
@@ -10,7 +12,6 @@ const ZAKLADKI = [
   { kod: 'pracownicy', nazwa: 'Pracownicy i PIN-y' }, { kod: 'brygady', nazwa: 'Brygady MPO' }, { kod: 'inne', nazwa: 'Kategorie, sektory, powody…' },
 ];
 const TYPY: Record<string, string> = { kategoria: 'Kategorie zgłoszeń', powod: 'Powody niezrealizowania', sektor: 'Sektory', typ_deklaracji: 'Typy deklaracji', zrodlo: 'Źródła zgłoszeń', dyspozytor: 'Dyspozytorzy (inicjały)', rodzaj: 'Rodzaje zgłoszeń' };
-const STATUSY_PRAC = ['aktywny', 'do_wyjasnienia', 'zwolniony', 'wyrejestrowany'];
 
 export default async function Slowniki(props: PageProps<'/slowniki'>) {
   const sp = await props.searchParams;
@@ -43,10 +44,12 @@ function Szukaj({ tab, q, placeholder }: { tab: string; q: string; placeholder: 
 
 function Pracownicy({ lista, q }: { lista: (typeof pracownicy.$inferSelect)[]; q: string }) {
   const wynik = lista.filter((p) => !q || `${p.imie} ${p.nazwisko} ${p.pseudonim} ${p.id}`.toLowerCase().includes(q));
-  const zPinem = lista.filter((p) => p.pinHash).length;
+  const zPinem = lista.filter((p) => p.pinHash && statusPozwalaNaLogowanie(p.status)).length;
   return (
     <div className="space-y-3">
+      <NowyPracownik />
       <p className="text-sm text-zinc-600">PIN (4–8 cyfr) pozwala kierowcy zalogować się w telefonie pod adresem <b>/kierowca</b>. PIN ma obecnie <b>{zPinem}</b> osób. Przekaż PIN osobiście lub SMS-em.</p>
+      <p className="text-xs text-zinc-500">Status „zwolniony” lub „wyrejestrowany” usuwa PIN i wylogowuje wszystkie sesje kierowcy. Zmiana PIN-u również wylogowuje dotychczasowe sesje.</p>
       <Szukaj tab="pracownicy" q={q} placeholder="nazwisko, imię, pseudonim" />
       <div className="karta overflow-x-auto">
         <table className="w-full text-sm">
@@ -61,21 +64,10 @@ function Pracownicy({ lista, q }: { lista: (typeof pracownicy.$inferSelect)[]; q
                 <td className="px-3 py-2 font-medium">{p.nazwisko} {p.imie}</td>
                 <td className="px-3 py-2 text-xs">{[p.firma, p.umowa, p.stanowisko].filter(Boolean).join(' · ')}</td>
                 <td className="px-3 py-2">
-                  <form action={zapiszPracownika} className="flex flex-wrap gap-1">
-                    <input type="hidden" name="id" value={p.id} />
-                    <input name="pseudonim" defaultValue={p.pseudonim} className="pole w-28 py-1" placeholder="pseudonim" aria-label="Pseudonim" />
-                    <input name="telefon" defaultValue={p.telefon} className="pole w-32 py-1" placeholder="telefon" aria-label="Telefon" />
-                    <select name="status" defaultValue={p.status} className="pole w-36 py-1" aria-label="Status">{STATUSY_PRAC.map((s) => <option key={s}>{s}</option>)}</select>
-                    <button className="przycisk-jasny px-2 py-1 text-xs">Zapisz</button>
-                  </form>
+                  <DanePracownika p={{ id: p.id, pseudonim: p.pseudonim, telefon: p.telefon, status: p.status }} />
                 </td>
                 <td className="px-3 py-2">
-                  <form action={ustawPin} className="flex items-center gap-1">
-                    <input type="hidden" name="id" value={p.id} />
-                    <input name="pin" inputMode="numeric" pattern="[0-9]{4,8}" className="pole w-24 py-1" placeholder={p.pinHash ? 'nowy PIN' : 'PIN'} aria-label="PIN" />
-                    <button className="przycisk-jasny px-2 py-1 text-xs">Ustaw</button>
-                    {p.pinHash && <><span className="text-xs text-emerald-700">✓ ma PIN</span><button name="usun" value="tak" className="text-xs text-rose-600 underline">usuń</button></>}
-                  </form>
+                  <PinPracownika id={p.id} status={p.status} maPin={!!p.pinHash} />
                 </td>
               </tr>
             ))}

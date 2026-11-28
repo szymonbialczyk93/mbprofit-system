@@ -5,6 +5,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { sesje, uzytkownicy, pracownicy } from '@/db/schema';
 import { losowyToken, sha256 } from './hasla';
+import { statusPozwalaNaLogowanie } from './pracownicy';
 
 export const COOKIE_BIURO = 'mbp_biuro';
 export const COOKIE_KIEROWCA = 'mbp_kierowca';
@@ -65,7 +66,7 @@ export async function pobierzKierowce() {
   if (!s?.pracownikId) return null;
   const db = await getDb();
   const [p] = await db.select().from(pracownicy).where(eq(pracownicy.id, s.pracownikId));
-  return p && p.pinHash ? p : null;
+  return p && p.pinHash && statusPozwalaNaLogowanie(p.status) ? p : null;
 }
 
 export async function wymagajKierowcy() {

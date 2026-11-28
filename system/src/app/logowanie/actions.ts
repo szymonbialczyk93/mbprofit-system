@@ -5,6 +5,7 @@ import { getDb } from '@/db';
 import { uzytkownicy, pracownicy } from '@/db/schema';
 import { sprawdzHaslo } from '@/lib/hasla';
 import { utworzSesje, usunSesje, MAX_PROB, BLOKADA_MIN } from '@/lib/auth';
+import { statusPozwalaNaLogowanie } from '@/lib/pracownicy';
 
 export type StanLogowania = { blad?: string };
 
@@ -36,12 +37,11 @@ export async function zalogujKierowce(_: StanLogowania, fd: FormData): Promise<S
   const pin = String(fd.get('pin') ?? '').trim();
   const db = await getDb();
   const [p] = await db.select().from(pracownicy).where(eq(pracownicy.id, id));
+  if (!p || !statusPozwalaNaLogowanie(p.status)) return { blad: 'Nieprawidłowy PIN.' };
   if (p?.blokadaDo && p.blokadaDo > new Date()) return { blad: `Zbyt wiele błędnych prób. Spróbuj za ${BLOKADA_MIN} min albo zadzwoń do biura.` };
-  if (!p || !p.pinHash || !sprawdzHaslo(pin, p.pinHash)) {
-    if (p) {
-      const proby = p.bledneLogowania + 1;
-      await db.update(pracownicy).set({ bledneLogowania: proby >= MAX_PROB ? 0 : proby, blokadaDo: proby >= MAX_PROB ? new Date(Date.now() + BLOKADA_MIN * 6e4) : null }).where(eq(pracownicy.id, p.id));
-    }
+  if (!p.pinHash || !sprawdzHaslo(pin, p.pinHash)) {
+    const proby = p.bledneLogowania + 1;
+    await db.update(pracownicy).set({ bledneLogowania: proby >= MAX_PROB ? 0 : proby, blokadaDo: proby >= MAX_PROB ? new Date(Date.now() + BLOKADA_MIN * 6e4) : null }).where(eq(pracownicy.id, p.id));
     return { blad: 'Nieprawidłowy PIN.' };
   }
   await db.update(pracownicy).set({ bledneLogowania: 0, blokadaDo: null }).where(eq(pracownicy.id, p.id));

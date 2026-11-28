@@ -1,6 +1,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
+import type { Db } from '@/db/client';
 import { rozpiski, rozpiskaPozycje, pojazdy, pracownicy, usterki } from '@/db/schema';
 import { aktywniPracownicy, nieobecnosciWOkresie } from './urlopy';
 import type { Wiersz, OsobaInfo, PojazdInfo, NieobInfo } from './rozpiska-walidacja';
@@ -37,12 +38,12 @@ export async function listaRozpisek(limit = 14) {
 }
 
 /** Wszystko, czego edytor potrzebuje do walidacji na żywo */
-export async function daneDoEdytora(data: string) {
-  const db = await getDb();
+export async function daneDoEdytora(data: string, polaczenie?: Db) {
+  const db = polaczenie ?? await getDb();
   const [ludzie, auta, nieob, pilne] = await Promise.all([
-    aktywniPracownicy(),
+    aktywniPracownicy(db),
     db.select().from(pojazdy).where(inArray(pojazdy.status, ['aktywny', 'serwis', 'nieczynny', 'do_rejestracji', 'do_odbioru'])).orderBy(asc(pojazdy.nrRej)),
-    nieobecnosciWOkresie(data, data),
+    nieobecnosciWOkresie(data, data, db),
     db.select({ pojazdId: usterki.pojazdId, opis: usterki.opis }).from(usterki).where(and(eq(usterki.pilne, true), inArray(usterki.status, ['nowa', 'w_naprawie']))),
   ]);
   const pilnaUsterka = new Map(pilne.map((u) => [u.pojazdId, u.opis]));

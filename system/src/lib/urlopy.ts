@@ -1,6 +1,7 @@
 import 'server-only';
 import { and, eq, gte, lte, inArray, ne, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
+import type { Db } from '@/db/client';
 import { nieobecnosci, limityUrlopow, pracownicy } from '@/db/schema';
 import { dniRobocze, dniRoboczeWRoku } from './dni-robocze';
 
@@ -72,8 +73,8 @@ export async function sprawdzNieobecnosc(p: { pracownikId: string; typ: string; 
 }
 
 /** Nieobecności (wnioski i zatwierdzone) w okresie — do kalendarza i rozpiski */
-export async function nieobecnosciWOkresie(od: string, doD: string) {
-  const db = await getDb();
+export async function nieobecnosciWOkresie(od: string, doD: string, polaczenie?: Db) {
+  const db = polaczenie ?? await getDb();
   return db.select().from(nieobecnosci).where(and(inArray(nieobecnosci.status, AKTYWNE_STATUSY), lte(nieobecnosci.od, doD), gte(nieobecnosci.do, od)));
 }
 
@@ -89,8 +90,8 @@ export async function liczbaWnioskow() {
   return r.n;
 }
 
-export async function aktywniPracownicy() {
-  const db = await getDb();
+export async function aktywniPracownicy(polaczenie?: Db) {
+  const db = polaczenie ?? await getDb();
   const rows = await db.select({ id: pracownicy.id, imie: pracownicy.imie, nazwisko: pracownicy.nazwisko, pseudonim: pracownicy.pseudonim, stanowisko: pracownicy.stanowisko, status: pracownicy.status })
     .from(pracownicy).where(inArray(pracownicy.status, ['aktywny', 'do_wyjasnienia']));
   return rows.sort(porzadekOsob);

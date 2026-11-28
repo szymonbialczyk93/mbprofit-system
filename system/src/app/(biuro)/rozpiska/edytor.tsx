@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { waliduj, osobyWiersza, type Wiersz, type OsobaInfo, type PojazdInfo, type NieobInfo } from '@/lib/rozpiska-walidacja';
-import { zapiszRozpiske, opublikuj, cofnijPublikacje } from './actions';
+import { zapiszRozpiske, opublikuj, cofnijPublikacje, type WynikZapisu } from './actions';
 
 type Props = {
   data: string; dzienTyg: string; status: string; wiersze: Wiersz[];
@@ -77,16 +77,19 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
     setZmiany(true);
   };
 
+  const pokazBladZapisu = (r: WynikZapisu) => setKomunikat({
+    typ: 'blad', tekst: r.problemy ? 'Popraw błędy przed zapisaniem opublikowanej rozpiski. Kierowcy nadal widzą ostatnią poprawną wersję:' : r.blad ?? 'Błąd zapisu', lista: r.problemy,
+  });
   const zapisz = () => start2(async () => {
     const r = await zapiszRozpiske(data, JSON.stringify(wiersze));
     if (r.ok) { setZmiany(false); setKomunikat({ typ: 'ok', tekst: `Zapisano ${r.zapisano}` }); router.refresh(); }
-    else setKomunikat({ typ: 'blad', tekst: r.blad ?? 'Błąd zapisu' });
+    else pokazBladZapisu(r);
   });
-  const publikuj = (mimo = false) => start2(async () => {
-    if (zmiany) { const z = await zapiszRozpiske(data, JSON.stringify(wiersze)); if (!z.ok) { setKomunikat({ typ: 'blad', tekst: z.blad ?? 'Błąd zapisu' }); return; } setZmiany(false); }
-    const r = await opublikuj(data, mimo);
+  const publikuj = () => start2(async () => {
+    if (zmiany) { const z = await zapiszRozpiske(data, JSON.stringify(wiersze)); if (!z.ok) { pokazBladZapisu(z); return; } setZmiany(false); }
+    const r = await opublikuj(data);
     if (r.ok) { setKomunikat({ typ: 'ok', tekst: 'Opublikowano — kierowcy widzą przydział w telefonach.' }); router.refresh(); }
-    else if (r.problemy) setKomunikat({ typ: 'blad', tekst: 'Rozpiska ma błędy. Popraw je albo opublikuj mimo to:', lista: r.problemy });
+    else if (r.problemy) setKomunikat({ typ: 'blad', tekst: 'Rozpiska ma błędy. Popraw je przed publikacją:', lista: r.problemy });
     else setKomunikat({ typ: 'blad', tekst: r.blad ?? 'Błąd' });
   });
 
@@ -116,7 +119,7 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
         {zmiany && <span className="text-sm text-amber-700">· niezapisane zmiany</span>}
         <div className="ml-auto flex flex-wrap gap-2">
           <button onClick={zapisz} disabled={trwa || !zmiany} className="przycisk-jasny">Zapisz</button>
-          <button onClick={() => publikuj(false)} disabled={trwa} className="przycisk">{status === 'opublikowana' ? 'Opublikuj zmiany' : 'Opublikuj'}</button>
+          <button onClick={publikuj} disabled={trwa || bledy.length > 0} title={bledy.length ? 'Popraw błędy przed publikacją' : undefined} className="przycisk">{status === 'opublikowana' ? 'Opublikuj zmiany' : 'Opublikuj'}</button>
           {status === 'opublikowana' && <button onClick={() => start2(async () => { await cofnijPublikacje(data); router.refresh(); })} disabled={trwa} className="przycisk-jasny">Cofnij publikację</button>}
           <button onClick={kopiujTekst} className="przycisk-jasny" title="Tekst do wklejenia na komunikator">Kopiuj tekst</button>
           <a href={`/rozpiska/druk?data=${data}`} target="_blank" className="przycisk-jasny">Drukuj</a>
@@ -126,8 +129,7 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
       {komunikat && (
         <div role={komunikat.typ === 'blad' ? 'alert' : 'status'} className={`rounded-md px-3 py-2 text-sm ${komunikat.typ === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
           {komunikat.tekst}
-          {komunikat.lista && <><ul className="mt-1 list-disc pl-5">{komunikat.lista.map((l) => <li key={l}>{l}</li>)}</ul>
-            <button onClick={() => publikuj(true)} className="przycisk-jasny mt-2">Opublikuj mimo to</button></>}
+          {komunikat.lista && <ul className="mt-1 list-disc pl-5">{komunikat.lista.map((l) => <li key={l}>{l}</li>)}</ul>}
         </div>
       )}
 
