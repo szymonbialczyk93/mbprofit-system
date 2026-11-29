@@ -2,13 +2,15 @@
 # Wymagane wczesniej (instalatory z okienkami): Node.js 24 LTS, Git for Windows, PostgreSQL (EDB).
 # Uruchom w PowerShell jako administrator, np.:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File C:\MBPROFIT\app\system\wdrozenie\instaluj.ps1 `
-#       -Domena system.mbprofit.pl -Import C:\MBPROFIT\transfer\baza.json
+#       -Domena system.mbprofit.pl -Import C:\MBPROFIT\transfer\baza.json [-BezHttps]
+# -BezHttps: porty 80/443 obsluguje juz inny serwer WWW (np. nginx) - bez Caddy, patrz WDROZENIE_PORTY_80_443.md
 # Skrypt mozna uruchomic ponownie - kroki juz wykonane sa pomijane (nie nadpisuje bazy ani .env.production.local).
 param(
     [Parameter(Mandatory = $true)][string]$Domena,
     [string]$Import = '',
     [string]$Root = 'C:\MBPROFIT',
-    [string]$Repo = 'https://github.com/szymonbialczyk93/mbprofit-system.git'
+    [string]$Repo = 'https://github.com/szymonbialczyk93/mbprofit-system.git',
+    [switch]$BezHttps
 )
 . "$PSScriptRoot\wspolne.ps1"
 Assert-Admin
@@ -120,12 +122,7 @@ $winsw = Join-Path $uslugi 'WinSW-x64.exe'
 if (-not (Test-Path $winsw)) {
     Invoke-WebRequest 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe' -OutFile $winsw -UseBasicParsing
 }
-$caddy = Join-Path $uslugi 'caddy\caddy.exe'
-if (-not (Test-Path $caddy)) {
-    Invoke-WebRequest 'https://caddyserver.com/api/download?os=windows&arch=amd64' -OutFile $caddy -UseBasicParsing
-}
 Copy-Item $winsw (Join-Path $uslugi 'app\mbprofit.exe') -Force
-Copy-Item $winsw (Join-Path $uslugi 'caddy\caddy-service.exe') -Force
 
 @"
 <service>
@@ -145,6 +142,21 @@ Copy-Item $winsw (Join-Path $uslugi 'caddy\caddy-service.exe') -Force
   <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>8</keepFiles></log>
 </service>
 "@ | Set-Content (Join-Path $uslugi 'app\mbprofit.xml') -Encoding UTF8
+
+Set-UprawnieniaAplikacji $Root
+if (-not (Get-Service MBPROFIT -ErrorAction SilentlyContinue)) { Invoke-Program (Join-Path $uslugi 'app\mbprofit.exe') @('install') 'Instalacja uslugi MBPROFIT' }
+Start-Service MBPROFIT
+if (Test-Aplikacja) { Write-Ok 'aplikacja odpowiada na http://127.0.0.1:3000' }
+else { throw "Aplikacja nie odpowiada. Sprawdz logi w $Root\logs\app" }
+
+if ($BezHttps) {
+    Write-Ok 'pomijam Caddy (-BezHttps): HTTPS zapewnia istniejacy serwer WWW - patrz WDROZENIE_PORTY_80_443.md'
+} else {
+    $caddy = Join-Path $uslugi 'caddy\caddy.exe'
+    if (-not (Test-Path $caddy)) {
+        Invoke-WebRequest 'https://caddyserver.com/api/download?os=windows&arch=amd64' -OutFile $caddy -UseBasicParsing
+    }
+    Copy-Item $winsw (Join-Path $uslugi 'caddy\caddy-service.exe') -Force
 
 @"
 {
@@ -176,32 +188,30 @@ $Domena {
 </service>
 "@ | Set-Content (Join-Path $uslugi 'caddy\caddy-service.xml') -Encoding UTF8
 
-Invoke-Program $caddy @('validate', '--config', "$uslugi\caddy\Caddyfile", '--adapter', 'caddyfile') 'Sprawdzenie Caddyfile'
-Set-UprawnieniaAplikacji $Root
-if (-not (Get-Service MBPROFIT -ErrorAction SilentlyContinue)) { Invoke-Program (Join-Path $uslugi 'app\mbprofit.exe') @('install') 'Instalacja uslugi MBPROFIT' }
-if (-not (Get-Service MBPROFITCaddy -ErrorAction SilentlyContinue)) { Invoke-Program (Join-Path $uslugi 'caddy\caddy-service.exe') @('install') 'Instalacja uslugi MBPROFITCaddy' }
+    Invoke-Program $caddy @('validate', '--config', "$uslugi\caddy\Caddyfile", '--adapter', 'caddyfile') 'Sprawdzenie Caddyfile'
+    if (-not (Get-Service MBPROFITCaddy -ErrorAction SilentlyContinue)) { Invoke-Program (Join-Path $uslugi 'caddy\caddy-service.exe') @('install') 'Instalacja uslugi MBPROFITCaddy' }
 
-Start-Service MBPROFIT
-if (Test-Aplikacja) { Write-Ok 'aplikacja odpowiada na http://127.0.0.1:3000' }
-else { throw "Aplikacja nie odpowiada. Sprawdz logi w $Root\logs\app" }
-
-$zajete = Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue |
-    Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Name -ne 'caddy' }
-if ($zajete) {
-    Write-Uwaga "Porty 80/443 zajmuje inny program (PID: $(($zajete.OwningProcess | Sort-Object -Unique) -join ', ')). Usluga HTTPS nie zostala uruchomiona - patrz WDROZENIE_OVH.md."
-} else {
-    Restart-Service MBPROFITCaddy -ErrorAction SilentlyContinue
-    if ((Get-Service MBPROFITCaddy).Status -ne 'Running') { Start-Service MBPROFITCaddy }
-    Write-Ok 'HTTPS (Caddy) uruchomiony'
-}
-
-Write-Krok '8/9 Zapora: tylko porty 80 i 443'
-foreach ($p in 80, 443) {
-    if (-not (Get-NetFirewallRule -DisplayName "MBPROFIT $p" -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -DisplayName "MBPROFIT $p" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $p | Out-Null
+    $zajete = Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue |
+        Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Name -ne 'caddy' }
+    if ($zajete) {
+        Write-Uwaga "Porty 80/443 zajmuje inny program (PID: $(($zajete.OwningProcess | Sort-Object -Unique) -join ', ')). Caddy nie zostal uruchomiony - patrz WDROZENIE_PORTY_80_443.md (uruchom skrypt ponownie z -BezHttps)."
+    } else {
+        Restart-Service MBPROFITCaddy
+        Write-Ok 'HTTPS (Caddy) uruchomiony'
     }
 }
-Write-Ok 'reguly zapory gotowe (port 3000 i 5432 pozostaja zamkniete)'
+
+Write-Krok '8/9 Zapora'
+if ($BezHttps) {
+    Write-Ok 'reguly dla 80/443 bez zmian (obsluguje je istniejacy serwer WWW); porty 3000 i 5432 pozostaja zamkniete'
+} else {
+    foreach ($p in 80, 443) {
+        if (-not (Get-NetFirewallRule -DisplayName "MBPROFIT $p" -ErrorAction SilentlyContinue)) {
+            New-NetFirewallRule -DisplayName "MBPROFIT $p" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $p | Out-Null
+        }
+    }
+    Write-Ok 'otwarte tylko porty 80 i 443 (porty 3000 i 5432 pozostaja zamkniete)'
+}
 
 Write-Krok '9/9 Harmonogram: kopia o 02:00, przypomnienia o 06:00'
 $ps = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
