@@ -110,7 +110,7 @@ Co skrypt ustawia (dla wiedzy, bez potrzeby powtarzania ręcznie):
 - Zapora Windows przepuszcza tylko porty 80 i 443. Porty 3000 (aplikacja) i 5432 (baza) zostają zamknięte.
 - Harmonogram zadań: **MBPROFIT kopia** o 02:00 i **MBPROFIT przypomnienia** o 06:00.
 
-Jeśli skrypt zgłosi, że porty 80/443 zajmuje inny program (np. IIS), nie wyłączaj go w ciemno. Najpierw ustal, co na nim działa.
+Jeśli skrypt zgłosi, że porty 80/443 zajmuje inny program (np. IIS), nie wyłączaj go w ciemno. Najpierw ustal, co na nim działa. Sposoby na zachowanie HTTPS w takiej sytuacji i polecenia diagnostyczne są w [WDROZENIE_PORTY_80_443.md](WDROZENIE_PORTY_80_443.md). **Na obecnym serwerze produkcyjnym porty są zajęte, więc najpierw przejdź przez ten plik.**
 
 ## 5. Sprawdź działanie
 
