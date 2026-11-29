@@ -31,7 +31,7 @@ npm run dev        # http://localhost:3000
 - **Migracje schematu** wykonują się automatycznie przy starcie aplikacji. Ręczne `db:setup` jest potrzebne tylko przy pierwszym uruchomieniu.
 - **Gdy baza się nie otwiera** („PGlite failed to initialize properly”), najpierw skopiuj cały folder `.data/pglite`. Potem odtwórz dane z najnowszej kopii z `.data/kopie` albo napraw bazę narzędziem `pg_resetwal` z PostgreSQL tej samej wersji (obecnie 19), uruchomionym na kopii.
 
-Aktualny wariant wdrożenia to Windows Server w OVH z PGlite na lokalnym dysku — powyższe ograniczenia obowiązują również na VPS. Osobny PostgreSQL pozostaje opcją na później.
+Na serwerze działa zwykły PostgreSQL, więc te ograniczenia dotyczą tylko komputera, na którym testujesz lokalnie.
 
 ## Moduły
 
@@ -100,23 +100,24 @@ Dane wpisane w aplikacji (PIN-y, rozpiski, urlopy, terminy, naprawy, zmiany w zg
 npm run db:eksport                        # lokalna baza → ..\dane\eksport\baza-RRRR-MM-DD.json
 ```
 
-Na serwerze, z jawnie wczytanym `DATABASE_URL`, na **nowej, pustej** bazie (bez wcześniejszego `db:setup`). Dla Windows/PGlite polecenie i konfiguracja są w [instrukcji wdrożenia](WDROZENIE_OVH.md); plik `.env` nie jest automatycznie wczytywany przez skrypt:
+Na serwerze import robi skrypt `wdrozenie\instaluj.ps1 -Import plik.json` (zobacz [instrukcję wdrożenia](WDROZENIE_OVH.md)). Ręcznie, na **nowej, pustej** bazie (bez wcześniejszego `db:setup`):
 
 ```powershell
-node.exe --env-file=.env.production.local .\node_modules\tsx\dist\cli.mjs `
-  .\scripts\przenies-dane.ts import C:\MBPROFIT\transfer\baza.json
+npm.cmd run db:import -- C:\MBPROFIT\transfer\baza.json
 ```
+
+Skrypty (`db:import`, `db:eksport`, `db:setup`, `konto`) same wczytują `.env.production.local` (na serwerze) albo `.env.local` (lokalnie).
 
 - **Co przenosi:** wszystkie tabele z wyjątkiem sesji logowania, razem z kontami biura (z dotychczasowymi hasłami). Identyfikatory i liczniki zostają zachowane.
 - **Zabezpieczenie:** import odmawia działania, jeśli którakolwiek tabela nie jest pusta.
-- **Zdjęcia i dokumenty:** folder `uploads/` trzeba skopiować osobno (np. `scp -r`).
+- **Zdjęcia i dokumenty:** folder `uploads/` trzeba skopiować osobno (przez RDP).
 - **Plik eksportu zawiera dane osobowe:** nie wysyłaj go mailem, przenieś bezpośrednio na serwer i usuń po imporcie. Folder `dane/eksport/` jest wykluczony z repozytorium.
 
 ## Zmienne środowiskowe (serwer)
 
 | Zmienna | Do czego |
 |---|---|
-| `DATABASE_URL` | na obecnym VPS `C:\MBPROFIT\data\pglite` (PGlite); lokalnie puste = `.data/pglite`; `postgres://…` tylko przy przejściu na osobny PostgreSQL. Wzór: `.env.example` |
+| `DATABASE_URL` | na serwerze `postgres://mbprofit:…@127.0.0.1:5432/mbprofit` (tworzy go `instaluj.ps1`); lokalnie puste = PGlite w `.data/pglite`. Wzór: `.env.example` |
 | `UPLOADS_DIR` | folder na zdjęcia i dokumenty (domyślnie `uploads/`) |
 | `APP_URL` | adres aplikacji w treści maili, np. `https://system.mbprofit.pl` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | wysyłka maili, np. Microsoft 365: `smtp.office365.com`, port `587` |
@@ -139,6 +140,8 @@ src/
   lib/                logowanie, słowniki, zapytania, walidacja rozpiski, dni robocze, flota, zapis plików, poczta
 scripts/setup.ts      migracje i import danych z arkuszy (pierwsze uruchomienie)
 scripts/przenies-dane.ts  eksport / import całej bazy (przeniesienie na serwer)
+scripts/konto.ts      konta biura z wiersza poleceń: lista, nowe hasło (`npm run konto -- haslo admin`)
+wdrozenie/            skrypty serwera Windows: instalacja, aktualizacja, kopia nocna, przypomnienia
 drizzle/              migracje SQL (zmiana schematu: edytuj schema.ts, potem `npm run db:generate`)
 uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią zapasową)
 ```
@@ -159,6 +162,8 @@ uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią za
 
 ## Wdrożenie na VPS (OVH)
 
-**Instrukcja krok po kroku: [WDROZENIE_OVH.md](WDROZENIE_OVH.md).** Aktualny wariant: istniejący Windows Server obsługiwany przez RDP, Node.js 22, PGlite na lokalnym dysku, usługi Windows przez WinSW i Caddy z HTTPS. Bez Linuxa, Dockera i instalowania osobnego PostgreSQL.
+**Instrukcja krok po kroku: [WDROZENIE_OVH.md](WDROZENIE_OVH.md).** Istniejący Windows Server obsługiwany przez RDP: Node.js 24 LTS, PostgreSQL jako usługa Windows, aplikacja jako usługa (WinSW) za Caddy z HTTPS. Ręcznie instaluje się tylko Node, Git i PostgreSQL, a resztę robią skrypty z `wdrozenie/`:
 
-Przy przenoszeniu istniejących danych użyj importu na pustej bazie — **nie uruchamiaj wcześniej `db:setup`**. Aplikacja, import, eksport i build nie mogą równocześnie otwierać tej samej bazy PGlite. Instrukcja obejmuje przeniesienie danych, usługi niezależne od RDP, kopie, odtwarzanie i aktualizacje. Starszy plan w `../PLAN_DZIALANIA.md` opisuje również docelowe opcje na później.
+- `instaluj.ps1 -Domena … -Import baza.json`: pierwsza instalacja razem z przeniesieniem danych i nowym hasłem admina,
+- `aktualizuj.ps1`: nowa wersja z GitHuba (kopia, budowa, restart, powrót do poprzedniej wersji przy błędzie),
+- `kopia.ps1`: nocna kopia `pg_dump` + JSON + zdjęcia, bez zatrzymywania aplikacji.

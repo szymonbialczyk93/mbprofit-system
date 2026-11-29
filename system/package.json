@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx scripts/setup.ts",
     "db:eksport": "tsx scripts/przenies-dane.ts eksport",
-    "db:import": "tsx scripts/przenies-dane.ts import"
+    "db:import": "tsx scripts/przenies-dane.ts import",
+    "konto": "tsx scripts/konto.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.0",

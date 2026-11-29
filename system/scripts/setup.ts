@@ -1,6 +1,7 @@
 // Zakłada bazę, importuje słowniki (../dane/slowniki/*.csv) i dziennik zgłoszeń (../dane/zrodla/dziennik.json),
 // tworzy konto administratora. Uruchom: npm run db:setup   (przy działającym `npm run dev` najpierw go zatrzymaj)
 // Ponowne uruchomienie: słowniki są aktualizowane, zgłoszenia importowane tylko do pustej tabeli.
+import './env';
 import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';

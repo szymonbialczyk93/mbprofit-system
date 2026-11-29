@@ -138,21 +138,21 @@ Kolejność: **A → B → C**, potem D, gdy będzie Microsoft 365. Etap E (kopi
 | A4 | Dane w systemie: konta dyspozytorów (inicjały RM, AN, ŁM…), wymiar urlopów, decyzja o 17 starych wnioskach z TeamUp, 11 nierozpoznanych osób w rozpisce z 27.11, pseudonimy | biuro | zakładki Urlopy → Limity i Rozpiska nie mają braków |
 | A5 | Odpowiedzi na [otwarte pytania](#otwarte-pytania) (skróty DJ/DW/DM/DB, sektory, kategorie zgłoszeń) | Ty / biuro | słowniki zatwierdzone |
 
-### Etap B: wdrożenie na serwer (ok. 1–2 dni pracy)
+### Etap B: wdrożenie na serwer (ok. pół dnia z testami)
 
 Prototyp działa tylko na jednym komputerze, a z NAS-em w tej samej sieci jest tylko jeden komputer. Bez serwera nie da się więc zrobić pilotażu z kierowcami ani z dyspozytorami pracującymi zdalnie.
 
 | # | Zadanie | Kto |
 |---|---|---|
-| B1 | **Zamówienie VPS w OVH** (EU, Ubuntu 24.04; na start wystarczą ok. 4 vCPU, 8 GB RAM, 80 GB dysku) i dostęp SSH kluczem | Ty |
+| B1 | **VPS w OVH z Windows Server** (jest). Sprawdzić: min. 4 GB RAM, 20 GB wolnego miejsca, wolne porty 80/443, dostęp RDP | Ty |
 | B2 | **Subdomena**, np. `system.mbprofit.pl`: rekord A na adres VPS, w miejscu, gdzie zarządzana jest domena | Ty |
-| B3 | Konfiguracja serwera: Node.js 22, PostgreSQL 16, Caddy (HTTPS), zapora (tylko 22/80/443), fail2ban, automatyczne aktualizacje bezpieczeństwa | Claude (przez SSH albo instrukcja krok po kroku) |
-| B4 | **Wdrożenie jednym poleceniem**: pobranie kodu, budowa, migracje bazy, restart usługi | Claude |
-| B5 | Przeniesienie danych skryptem z A3, utworzenie kont, zmiana haseł startowych | Claude + Ty |
-| B6 | **Kopie zapasowe**: co noc zrzut bazy i folderu `uploads/`, pobierane przez NAS (Active Backup for Business); retencja 30 dni; **test odtworzenia** na czystym serwerze | Claude + Ty (konfiguracja po stronie NAS) |
+| B3 | Instalacja z instalatorów: Node.js 24 LTS, Git, PostgreSQL (EDB) jako usługa Windows | Ty (instrukcja: `system/WDROZENIE_OVH.md`, krok 1) |
+| B4 | **Instalacja jednym skryptem** `wdrozenie/instaluj.ps1`: baza i użytkownik PostgreSQL, konfiguracja z losowymi hasłami, budowa, usługi, HTTPS (Caddy), zapora, zadania nocne; aktualizacje: `aktualizuj.ps1` | Ty uruchamiasz, skrypty gotowe |
+| B5 | Przeniesienie danych (`db:eksport` → `instaluj.ps1 -Import`), nowe hasło admina, konta imienne biura, wyłączenie wspólnego `admin` | Ty |
+| B6 | **Kopie zapasowe**: co noc `pg_dump` + JSON + zdjęcia (`kopia.ps1`, bez przerwy w działaniu), retencja 30 dni; kopia poza VPS (automatyczna kopia OVH, docelowo NAS/M365 w etapie E); **test odtworzenia** | Ty + Claude |
 | B7 | Monitoring dostępności (np. darmowy UptimeRobot) z mailem o awarii | Claude |
 
-**Gotowe, gdy:** aplikacja działa pod `https://system.mbprofit.pl` z telefonu poza biurem, kopia nocna jest na NAS-ie, a odtworzenie zostało przetestowane.
+**Gotowe, gdy:** aplikacja działa pod `https://system.mbprofit.pl` z telefonu poza biurem, kopia nocna trafia poza VPS, a odtworzenie zostało przetestowane.
 
 ### Etap C: pilotaż (2 tygodnie)
 

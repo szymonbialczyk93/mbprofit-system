@@ -10,6 +10,7 @@
 //
 // Plik eksportu zawiera dane osobowe — przechowuj go poza repozytorium i usuń po przeniesieniu.
 // Pliki zdjęć i dokumentów (folder uploads/) przenieś osobno, np. scp/rsync.
+import './env';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { getTableColumns, getTableName, sql } from 'drizzle-orm';
