@@ -10,7 +10,10 @@ import { statusPozwalaNaLogowanie } from './pracownicy';
 export const COOKIE_BIURO = 'mbp_biuro';
 export const COOKIE_KIEROWCA = 'mbp_kierowca';
 const DNI_BIURO = 7;
-const DNI_KIEROWCA = 30;
+/** Sesja kierowcy wygasa po tylu dniach BEZ używania aplikacji — każde wejście przedłuża ją od nowa */
+export const DNI_KIEROWCA = 30;
+// ciasteczko kierowcy żyje dłużej niż sesja; o wylogowaniu decyduje data `wygasa` w bazie (przesuwana przy użyciu)
+const DNI_CIASTECZKA_KIEROWCY = 365;
 
 export async function utworzSesje(typ: 'biuro' | 'kierowca', id: number | string) {
   const db = await getDb();
@@ -23,7 +26,8 @@ export async function utworzSesje(typ: 'biuro' | 'kierowca', id: number | string
     pracownikId: typ === 'kierowca' ? String(id) : null,
   });
   (await cookies()).set(typ === 'biuro' ? COOKIE_BIURO : COOKIE_KIEROWCA, token, {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', expires: wygasa,
+    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/',
+    expires: typ === 'biuro' ? wygasa : new Date(Date.now() + DNI_CIASTECZKA_KIEROWCY * 864e5),
   });
 }
 
@@ -66,7 +70,13 @@ export async function pobierzKierowce() {
   if (!s?.pracownikId) return null;
   const db = await getDb();
   const [p] = await db.select().from(pracownicy).where(eq(pracownicy.id, s.pracownikId));
-  return p && p.pinHash && statusPozwalaNaLogowanie(p.status) ? p : null;
+  if (!p || !p.pinHash || !statusPozwalaNaLogowanie(p.status)) return null;
+  // przedłużenie sesji o 30 dni od teraz (najwyżej raz na dobę, żeby nie zapisywać przy każdym odświeżeniu)
+  const nowa = Date.now() + DNI_KIEROWCA * 864e5;
+  if (nowa - s.wygasa.getTime() > 864e5) {
+    await db.update(sesje).set({ wygasa: new Date(nowa) }).where(eq(sesje.tokenHash, s.tokenHash));
+  }
+  return p;
 }
 
 export async function wymagajKierowcy() {

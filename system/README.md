@@ -40,7 +40,7 @@ Na serwerze działa zwykły PostgreSQL, więc te ograniczenia dotyczą tylko kom
 | Kto | Co robi |
 |---|---|
 | Dyspozytor | **Zgłoszenia → Nowe**: adres (podpowiedzi ulic z historii), opis, sektor, typ deklaracji. Kategoria uzupełnia się sama z opisu. Odbiorca: **nasz kierowca** (zgłoszenie pojawia się w jego telefonie; nieobecni dziś są oznaczeni), **brygada MPO** (tylko rejestracja, np. `32BR`) albo **inny** (BOK, dział MPO). |
-| Kierowca | Loguje się PIN-em na telefonie. Widzi swoje otwarte zgłoszenia (lista odświeża się co minutę), może nawigować do adresu, oznaczyć **Zrobione** albo **Nie da się** (z powodem), dodać zdjęcie i komentarz. |
+| Kierowca | Loguje się na telefonie: wpisuje kilka liter nazwiska, imienia lub ksywki (polskie znaki niewymagane), wybiera siebie z podpowiedzi i podaje PIN. Telefon pamięta logowanie przez **30 dni od ostatniego użycia**, więc kierowca używający aplikacji nie loguje się ponownie. Widzi swoje otwarte zgłoszenia (lista odświeża się co minutę), może nawigować do adresu, oznaczyć **Zrobione** albo **Nie da się** (z powodem), dodać zdjęcie i komentarz. |
 | Biuro | Widoki: otwarte, **zaległe** (po terminie), nieprzypisane. Historia zmian, zdjęcia, odpowiedź zwrotna do zgłaszającego, zamknięcie zgłoszenia. **⬇ Eksport do Excela**: plik CSV (średnik, UTF-8 z BOM) z bieżącymi filtrami listy, maks. 50 000 wierszy. |
 | Zarząd | **Statystyki**: liczba zgłoszeń, % realizacji, czas realizacji, podział na miesiące, kategorie, sektory, brygady MPO, adresy powtarzające się. |
 
