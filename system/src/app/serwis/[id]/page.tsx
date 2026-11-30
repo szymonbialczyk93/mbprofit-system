@@ -20,7 +20,7 @@ export default async function SerwisPojazd(props: PageProps<'/serwis/[id]'>) {
   const { id } = await props.params;
   const db = await getDb();
   const [p] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
-  if (!p || POZA_FLOTA.includes(p.status)) notFound();
+  if (!p || POZA_FLOTA.includes(p.status) || p.ukryty) notFound();
   const [[wizyta], historia, otwarte] = await Promise.all([
     otwarteWizyty([id]),
     db.select().from(naprawy).where(eq(naprawy.pojazdId, id)).orderBy(desc(naprawy.data), desc(naprawy.id)),

@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { asc, notInArray } from 'drizzle-orm';
+import { and, asc, notInArray } from 'drizzle-orm';
+import { wymagajBiura } from '@/lib/auth';
 import { getDb } from '@/db';
 import { pojazdy } from '@/db/schema';
-import { POZA_FLOTA } from '@/lib/flota';
+import { POZA_FLOTA, widocznePojazdy } from '@/lib/flota';
 import { przegladyPojazdow } from '@/lib/przeglady';
 import { KOLOR_STANU, nazwaPrzegladu } from '@/lib/przeglady-stan';
 import { problemEtoll } from '@/lib/dokumenty-kierowcow';
@@ -15,10 +16,11 @@ const KOLEJNOSC = { po: 0, wkrotce: 1, brak: 2, ok: 3 } as const;
 export default async function Przeglady(props: PageProps<'/flota/przeglady'>) {
   const sp = await props.searchParams;
   const wszystkie = sp.pokaz === 'wszystkie';
+  const admin = (await wymagajBiura()).rola === 'admin';
   const db = await getDb();
   const [auta, plan] = await Promise.all([
-    db.select().from(pojazdy).where(notInArray(pojazdy.status, POZA_FLOTA)).orderBy(asc(pojazdy.nrRej)),
-    przegladyPojazdow(),
+    db.select().from(pojazdy).where(and(notInArray(pojazdy.status, POZA_FLOTA), widocznePojazdy(admin))).orderBy(asc(pojazdy.nrRej)),
+    przegladyPojazdow(undefined, { tylkoFlota: true, zUkrytymi: admin }),
   ]);
   const mapa = new Map(auta.map((a) => [a.id, a]));
   const wiersze = [...plan.entries()].filter(([id]) => mapa.has(id))

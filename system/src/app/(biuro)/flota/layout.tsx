@@ -1,9 +1,11 @@
 import { licznikiFloty } from '@/lib/flota';
 import { ZakladkiFloty } from './zakladki';
 import { przegladyPojazdow } from '@/lib/przeglady';
+import { wymagajBiura } from '@/lib/auth';
 
 export default async function FlotaLayout({ children }: { children: React.ReactNode }) {
-  const [l, plan] = await Promise.all([licznikiFloty(), przegladyPojazdow()]);
+  const admin = (await wymagajBiura()).rola === 'admin';
+  const [l, plan] = await Promise.all([licznikiFloty(admin), przegladyPojazdow(undefined, { tylkoFlota: true, zUkrytymi: admin })]);
   const stany = [...plan.values()].flat().map((x) => x.stan?.kod);
   return (
     <div className="space-y-4">

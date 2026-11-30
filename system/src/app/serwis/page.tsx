@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { asc, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, usterki } from '@/db/schema';
 import { wymagajSerwisu } from '@/lib/auth';
@@ -19,7 +19,7 @@ export default async function SerwisStart(props: PageProps<'/serwis'>) {
   const db = await getDb();
   const [auta, wizyty, ust] = await Promise.all([
     db.select({ id: pojazdy.id, nrRej: pojazdy.nrRej, marka: pojazdy.marka, model: pojazdy.model, rodzaj: pojazdy.rodzaj, status: pojazdy.status, dataBadania: pojazdy.dataBadania })
-      .from(pojazdy).where(notInArray(pojazdy.status, POZA_FLOTA)).orderBy(asc(pojazdy.nrRej)),
+      .from(pojazdy).where(and(notInArray(pojazdy.status, POZA_FLOTA), eq(pojazdy.ukryty, false))).orderBy(asc(pojazdy.nrRej)),
     otwarteWizyty(),
     db.select({ id: usterki.pojazdId, n: sql<number>`count(*)::int`, pilne: sql<number>`count(*) filter (where ${usterki.pilne})::int` })
       .from(usterki).where(inArray(usterki.status, OTWARTE_USTERKI)).groupBy(usterki.pojazdId),

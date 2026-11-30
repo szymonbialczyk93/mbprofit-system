@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { and, gte, lte } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, naprawy, pojazdyTerminy } from '@/db/schema';
-import { nazwaKategorii, zl } from '@/lib/flota';
+import { nazwaKategorii, zl, widocznePojazdy } from '@/lib/flota';
+import { wymagajBiura } from '@/lib/auth';
 import { Slupki } from '@/components/slupki';
 
 export const metadata = { title: 'Flota — koszty' };
@@ -11,9 +12,10 @@ export default async function Koszty(props: PageProps<'/flota/koszty'>) {
   const sp = await props.searchParams;
   const rok = Number(typeof sp.rok === 'string' ? sp.rok : '') || new Date().getFullYear();
   const od = `${rok}-01-01`, doD = `${rok}-12-31`;
+  const admin = (await wymagajBiura()).rola === 'admin';
   const db = await getDb();
   const [auta, lista, terminy] = await Promise.all([
-    db.select().from(pojazdy),
+    db.select().from(pojazdy).where(widocznePojazdy(admin)),
     db.select().from(naprawy).where(and(gte(naprawy.data, od), lte(naprawy.data, doD))),
     db.select().from(pojazdyTerminy).where(and(gte(pojazdyTerminy.dataOd, od), lte(pojazdyTerminy.dataOd, doD))),
   ]);
@@ -21,8 +23,9 @@ export default async function Koszty(props: PageProps<'/flota/koszty'>) {
   const m = new Map<string, W>();
   const w = (id: string) => { const x = m.get(id) ?? { id, naprawy: 0, ile: 0, terminy: 0, km: [] }; m.set(id, x); return x; };
   const kat = new Map<string, number>();
-  for (const n of lista) { const x = w(n.pojazdId); x.naprawy += Number(n.kosztNetto ?? 0); x.ile++; if (n.przebieg) x.km.push(n.przebieg); kat.set(n.kategoria, (kat.get(n.kategoria) ?? 0) + Number(n.kosztNetto ?? 0)); }
-  for (const t of terminy) w(t.pojazdId).terminy += Number(t.koszt ?? 0);
+  const widoczne = new Set(auta.map((a) => a.id));
+  for (const n of lista.filter((x) => widoczne.has(x.pojazdId))) { const x = w(n.pojazdId); x.naprawy += Number(n.kosztNetto ?? 0); x.ile++; if (n.przebieg) x.km.push(n.przebieg); kat.set(n.kategoria, (kat.get(n.kategoria) ?? 0) + Number(n.kosztNetto ?? 0)); }
+  for (const t of terminy.filter((x) => widoczne.has(x.pojazdId))) w(t.pojazdId).terminy += Number(t.koszt ?? 0);
   for (const a of auta) if (a.przebieg && a.przebiegData && a.przebiegData >= od && a.przebiegData <= doD && m.has(a.id)) m.get(a.id)!.km.push(a.przebieg);
   const wiersze = [...m.values()].map((x) => {
     const a = auta.find((p) => p.id === x.id)!;

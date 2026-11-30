@@ -46,7 +46,7 @@ export async function daneDoEdytora(data: string, polaczenie?: Db) {
   const db = polaczenie ?? await getDb();
   const [ludzie, auta, nieob, pilne, dokumenty, przeglady] = await Promise.all([
     aktywniPracownicy(db),
-    db.select().from(pojazdy).where(inArray(pojazdy.status, ['aktywny', 'serwis', 'nieczynny', 'do_rejestracji', 'do_odbioru'])).orderBy(asc(pojazdy.nrRej)),
+    db.select().from(pojazdy).where(and(inArray(pojazdy.status, ['aktywny', 'serwis', 'nieczynny', 'do_rejestracji', 'do_odbioru']), eq(pojazdy.ukryty, false))).orderBy(asc(pojazdy.nrRej)),
     nieobecnosciWOkresie(data, data, db),
     db.select({ pojazdId: usterki.pojazdId, opis: usterki.opis }).from(usterki).where(and(eq(usterki.pilne, true), inArray(usterki.status, ['nowa', 'w_naprawie']))),
     aktualneDokumenty(),

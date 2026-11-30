@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { terminyDoPrzypomnienia, nazwaTerminu, statusPojazdu } from '@/lib/flota';
 import { fmtData } from '@/lib/zgloszenia';
+import { wymagajBiura } from '@/lib/auth';
 
 export const metadata = { title: 'Flota — terminy' };
 
 export default async function Terminy(props: PageProps<'/flota/terminy'>) {
   const sp = await props.searchParams;
   const dni = [30, 60, 90].includes(Number(sp.dni)) ? Number(sp.dni) : 60;
-  const lista = await terminyDoPrzypomnienia(dni);
+  const lista = await terminyDoPrzypomnienia(dni, (await wymagajBiura()).rola === 'admin');
   const smtp = !!process.env.SMTP_HOST;
   return (
     <div className="space-y-4">

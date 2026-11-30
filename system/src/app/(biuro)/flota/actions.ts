@@ -5,9 +5,9 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki, pojazdyPrzeglady } from '@/db/schema';
 import { wymagajBiura } from '@/lib/auth';
-import { synchronizujPojazd, TYPY_TERMINOW, OTWARTE_USTERKI } from '@/lib/flota';
+import { synchronizujPojazd, TYPY_TERMINOW, OTWARTE_USTERKI, STATUS_PRYWATNY } from '@/lib/flota';
 import { zapiszPlik } from '@/lib/pliki';
-import { przyjmijDoSerwisu, potwierdzOdbior } from '@/lib/serwis';
+import { przyjmijDoSerwisu, potwierdzOdbior, otwarteWizyty } from '@/lib/serwis';
 import { TYPY_PRZEGLADOW, czynnosciZTekstu } from '@/lib/przeglady-stan';
 import { TYPY_ETOLL } from '@/lib/dokumenty-kierowcow';
 
@@ -19,14 +19,18 @@ export type Wynik = { blad?: string; ok?: string };
 const odswiez = (id?: string) => { revalidatePath('/flota', 'layout'); if (id) revalidatePath(`/flota/${id}`); revalidatePath('/rozpiska'); };
 
 export async function zapiszDanePojazdu(_: Wynik, fd: FormData): Promise<Wynik> {
-  await wymagajBiura();
+  const u = await wymagajBiura();
   const id = s(fd, 'id');
   const nrRej = s(fd, 'nr_rej').toUpperCase().replace(/\s+/g, ' ');
   const db = await getDb();
   const przebieg = liczba(s(fd, 'przebieg'));
   const [stary] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
+  if (!stary || (u.rola !== 'admin' && (stary.ukryty || stary.status === STATUS_PRYWATNY))) return { blad: 'Brak dostępu do tego pojazdu.' };
+  // status „prywatny” ustawia i zdejmuje tylko administrator
+  let status = s(fd, 'status') || 'aktywny';
+  if (u.rola !== 'admin' && status === STATUS_PRYWATNY) status = stary.status;
   await db.update(pojazdy).set({
-    nrRej, marka: s(fd, 'marka').toUpperCase(), model: s(fd, 'model'), rodzaj: s(fd, 'rodzaj'), firma: s(fd, 'firma'), status: s(fd, 'status') || 'aktywny',
+    nrRej, marka: s(fd, 'marka').toUpperCase(), model: s(fd, 'model'), rodzaj: s(fd, 'rodzaj'), firma: s(fd, 'firma'), status,
     zadanie: s(fd, 'zadanie'), rokProdukcji: s(fd, 'rok'), vin: s(fd, 'vin').toUpperCase(), paliwo: s(fd, 'paliwo'), dmc: s(fd, 'dmc'), uwagi: s(fd, 'uwagi'),
     etollTyp: TYPY_ETOLL.some((t) => t.kod === s(fd, 'etoll_typ')) ? s(fd, 'etoll_typ') : '', etollNumer: s(fd, 'etoll_numer').slice(0, 60), etollUwagi: s(fd, 'etoll_uwagi').slice(0, 300),
     ...(przebieg !== null && przebieg !== stary?.przebieg ? { przebieg, przebiegData: new Date().toISOString().slice(0, 10) } : {}),
@@ -185,4 +189,43 @@ export async function zapiszPrzeglad(_: Wynik, fd: FormData): Promise<Wynik> {
     .onConflictDoUpdate({ target: [pojazdyPrzeglady.pojazdId, pojazdyPrzeglady.typ], set: wartosci });
   odswiez(pojazdId); revalidatePath('/serwis', 'layout');
   return { ok: 'Zapisano.' };
+}
+
+/** Ukrycie / odkrycie pojazdu — ukryty widzi tylko administrator (bez rozpiski, serwisu i przypomnień) */
+export async function przelaczUkrycie(fd: FormData) {
+  await wymagajBiura(true);
+  const id = s(fd, 'id');
+  const db = await getDb();
+  const [p] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
+  if (!p) return;
+  if (!p.ukryty && (await otwarteWizyty([id])).length) return; // auto w serwisie — najpierw odbiór
+  await db.update(pojazdy).set({ ukryty: !p.ukryty }).where(eq(pojazdy.id, id));
+  odswiez(id); revalidatePath('/serwis', 'layout');
+}
+
+/** Sprzedaż pojazdu (administrator): status „sprzedany”, dane transakcji; auto znika z floty, rozpiski i serwisu */
+export async function sprzedajPojazd(_: Wynik, fd: FormData): Promise<Wynik> {
+  const u = await wymagajBiura(true);
+  const id = s(fd, 'id');
+  const dataS = data(s(fd, 'data_sprzedazy'));
+  if (!dataS) return { blad: 'Podaj datę sprzedaży.' };
+  const db = await getDb();
+  const [p] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
+  if (!p) return { blad: 'Nie ma takiego pojazdu.' };
+  if (p.status === 'sprzedany') return { blad: 'Pojazd jest już oznaczony jako sprzedany.' };
+  if ((await otwarteWizyty([id])).length) return { blad: 'Auto jest w serwisie zewnętrznym — najpierw potwierdź odbiór.' };
+  await db.update(pojazdy).set({ status: 'sprzedany', dataSprzedazy: dataS, nabywca: s(fd, 'nabywca').slice(0, 200), cenaSprzedazy: kwota(s(fd, 'cena')), sprzedazUwagi: s(fd, 'uwagi').slice(0, 500) }).where(eq(pojazdy.id, id));
+  // otwarte usterki nie dotyczą już floty
+  await db.update(usterki).set({ status: 'odrzucona', zamknieto: new Date(), uwagi: `pojazd sprzedany ${dataS} (${u.nazwa})` })
+    .where(and(eq(usterki.pojazdId, id), inArray(usterki.status, OTWARTE_USTERKI)));
+  odswiez(id); revalidatePath('/serwis', 'layout');
+  return { ok: 'Pojazd oznaczony jako sprzedany.' };
+}
+
+export async function cofnijSprzedaz(fd: FormData) {
+  await wymagajBiura(true);
+  const id = s(fd, 'id');
+  await (await getDb()).update(pojazdy).set({ status: 'aktywny', dataSprzedazy: null, nabywca: '', cenaSprzedazy: null, sprzedazUwagi: '' })
+    .where(and(eq(pojazdy.id, id), eq(pojazdy.status, 'sprzedany')));
+  odswiez(id); revalidatePath('/serwis', 'layout');
 }

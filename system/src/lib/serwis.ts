@@ -3,7 +3,7 @@ import 'server-only';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, wizytySerwisowe, uzytkownicy } from '@/db/schema';
-import { POZA_FLOTA } from './flota';
+import { POZA_FLOTA, widocznePojazdy } from './flota';
 
 export const OTWARTE_WIZYTY = ['w_serwisie', 'gotowy'];
 export const STATUSY_WIZYT = [
@@ -28,12 +28,14 @@ export async function przyjmijDoSerwisu(p: { pojazdId: string; serwisId: number;
   const [auto] = await db.select().from(pojazdy).where(eq(pojazdy.id, p.pojazdId));
   if (!auto) return 'Nie ma takiego pojazdu.';
   if (POZA_FLOTA.includes(auto.status)) return 'Ten pojazd nie jest już we flocie.';
+  if (auto.ukryty) return 'Pojazd jest ukryty — odkryj go w karcie pojazdu, aby przekazać do serwisu.';
   const [firma] = await db.select().from(uzytkownicy).where(and(eq(uzytkownicy.id, p.serwisId), eq(uzytkownicy.rola, 'serwis')));
   if (!firma) return 'Nie ma takiego serwisu.';
   const [otwarta] = await otwarteWizyty([p.pojazdId]);
   if (otwarta) return otwarta.serwisId === p.serwisId ? 'To auto jest już przyjęte przez ten serwis.' : `To auto jest już w serwisie: ${otwarta.serwis}.`;
   await db.insert(wizytySerwisowe).values({ pojazdId: p.pojazdId, serwisId: firma.id, serwis: firma.nazwa, opis: p.opis, poprzedniStatus: auto.status, przyjal: p.kto });
-  await db.update(pojazdy).set({ status: 'serwis' }).where(eq(pojazdy.id, p.pojazdId));
+  // auto prywatne zostaje prywatne (nie pojawia się dyspozytorom jako „w serwisie”)
+  if (auto.status !== 'prywatny') await db.update(pojazdy).set({ status: 'serwis' }).where(eq(pojazdy.id, p.pojazdId));
   return null;
 }
 
@@ -58,10 +60,11 @@ export async function potwierdzOdbior(wizytaId: number, kto: string) {
   return w.pojazdId;
 }
 
-/** Liczba aut gotowych do odbioru — licznik w menu „Flota” */
-export async function liczbaGotowych() {
+/** Liczba aut gotowych do odbioru — licznik w menu „Flota” (auta ukryte i prywatne liczy tylko administratorowi) */
+export async function liczbaGotowych(zUkrytymi = false) {
   const db = await getDb();
-  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(wizytySerwisowe).where(eq(wizytySerwisowe.status, 'gotowy'));
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(wizytySerwisowe).innerJoin(pojazdy, eq(pojazdy.id, wizytySerwisowe.pojazdId))
+    .where(and(eq(wizytySerwisowe.status, 'gotowy'), widocznePojazdy(zUkrytymi)));
   return r.n;
 }
 

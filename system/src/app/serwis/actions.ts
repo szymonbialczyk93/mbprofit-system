@@ -5,7 +5,7 @@ import { and, eq, gt, inArray } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, naprawy, usterki, pojazdyPliki, wizytySerwisowe } from '@/db/schema';
 import { wymagajSerwisu } from '@/lib/auth';
-import { KATEGORIE_NAPRAW, OTWARTE_USTERKI } from '@/lib/flota';
+import { KATEGORIE_NAPRAW, OTWARTE_USTERKI, POZA_FLOTA } from '@/lib/flota';
 import { przyjmijDoSerwisu, zmienStanWizyty, OTWARTE_WIZYTY, granicaUsuwaniaWpisu } from '@/lib/serwis';
 import { zapiszPlik } from '@/lib/pliki';
 import { dzisISO } from '@/lib/zgloszenia';
@@ -52,7 +52,7 @@ export async function dodajWpis(_: Wynik, fd: FormData): Promise<Wynik> {
   if (pliki.length > MAX_PLIKOW) return { blad: `Najwyżej ${MAX_PLIKOW} plików naraz.` };
   const db = await getDb();
   const [auto] = await db.select().from(pojazdy).where(eq(pojazdy.id, pojazdId));
-  if (!auto) return { blad: 'Nie ma takiego pojazdu.' };
+  if (!auto || auto.ukryty || POZA_FLOTA.includes(auto.status)) return { blad: 'Nie ma takiego pojazdu.' };
   const przebieg = liczba(s(fd, 'przebieg'));
   const [wizyta] = await db.select().from(wizytySerwisowe)
     .where(and(eq(wizytySerwisowe.pojazdId, pojazdId), eq(wizytySerwisowe.serwisId, u.id), inArray(wizytySerwisowe.status, OTWARTE_WIZYTY)));

@@ -45,6 +45,13 @@ export const pojazdy = pgTable('pojazdy', {
   etollTyp: text('etoll_typ').notNull().default(''), // '' | obu | aplikacja | zsl | zwolniony
   etollNumer: text('etoll_numer').notNull().default(''),
   etollUwagi: text('etoll_uwagi').notNull().default(''),
+  // ukryty: widoczny tylko dla administratora (poza listami biura, rozpiską, serwisem i przypomnieniami)
+  ukryty: boolean('ukryty').notNull().default(false),
+  // sprzedaż (status „sprzedany”)
+  dataSprzedazy: date('data_sprzedazy'),
+  nabywca: text('nabywca').notNull().default(''),
+  cenaSprzedazy: numeric('cena_sprzedazy', { precision: 12, scale: 2 }),
+  sprzedazUwagi: text('sprzedaz_uwagi').notNull().default(''),
 });
 
 /** Brygady MPO (np. 32BR) — odbiorcy zgłoszeń bez dostępu do aplikacji */

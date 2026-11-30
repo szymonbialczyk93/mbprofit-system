@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, sql, inArray, notInArray, desc } from 'drizzle-orm';
+import { and, eq, ne, sql, inArray, notInArray, desc } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, pojazdyTerminy, usterki } from '@/db/schema';
 import { dzisISO } from './zgloszenia';
@@ -23,7 +23,10 @@ export const STATUSY_POJAZDU = [
   { kod: 'nieczynny', nazwa: 'Nieczynny', kolor: 'bg-rose-100 text-rose-800' }, { kod: 'do_rejestracji', nazwa: 'Do rejestracji', kolor: 'bg-sky-100 text-sky-800' },
   { kod: 'do_odbioru', nazwa: 'Do odbioru', kolor: 'bg-sky-100 text-sky-800' }, { kod: 'sprzedany', nazwa: 'Sprzedany', kolor: 'bg-zinc-200 text-zinc-600' },
   { kod: 'wycofany', nazwa: 'Wycofany', kolor: 'bg-zinc-200 text-zinc-600' },
+  { kod: 'prywatny', nazwa: 'Prywatny', kolor: 'bg-violet-100 text-violet-800' },
 ];
+/** Status ustawiany tylko przez administratora: auto widzą wyłącznie administrator i serwisy */
+export const STATUS_PRYWATNY = 'prywatny';
 export const statusPojazdu = (k: string) => STATUSY_POJAZDU.find((s) => s.kod === k) ?? { kod: k, nazwa: k, kolor: 'bg-zinc-100 text-zinc-700' };
 export const POZA_FLOTA = ['sprzedany', 'wycofany'];
 
@@ -60,10 +63,15 @@ export async function synchronizujPojazd(pojazdId: string) {
   await db.update(pojazdy).set({ dataBadania: bt?.dataDo ?? null, dataOc: oc?.dataDo ?? null, ...(oc?.firma ? { ubezpieczyciel: oc.firma } : {}) }).where(eq(pojazdy.id, pojazdId));
 }
 
-/** Terminy do przypomnienia: przeterminowane i kończące się w ciągu `dni` (tylko pojazdy we flocie) */
-export async function terminyDoPrzypomnienia(dni = 30) {
+/** Warunek widoczności pojazdu dla biura: ukryte i prywatne widzi tylko administrator */
+export const widocznePojazdy = (zUkrytymi: boolean) => (zUkrytymi ? undefined : and(eq(pojazdy.ukryty, false), ne(pojazdy.status, STATUS_PRYWATNY)));
+/** Pojazd tylko dla administratora (ukryty albo prywatny) — dyspozytorzy, kierowcy, rozpiska i przypomnienia go nie widzą */
+export const tylkoDlaAdmina = (p: { ukryty: boolean; status: string }) => p.ukryty || p.status === STATUS_PRYWATNY;
+
+/** Terminy do przypomnienia: przeterminowane i kończące się w ciągu `dni` (tylko pojazdy we flocie; ukryte — tylko dla administratora) */
+export async function terminyDoPrzypomnienia(dni = 30, zUkrytymi = false) {
   const db = await getDb();
-  const [aktualne, auta] = await Promise.all([aktualneTerminy(), db.select().from(pojazdy).where(notInArray(pojazdy.status, POZA_FLOTA))]);
+  const [aktualne, auta] = await Promise.all([aktualneTerminy(), db.select().from(pojazdy).where(and(notInArray(pojazdy.status, POZA_FLOTA), widocznePojazdy(zUkrytymi)))]);
   const mapa = new Map(auta.map((a) => [a.id, a]));
   const granica = dzisISO(dni);
   return aktualne.filter((t) => mapa.has(t.pojazd_id) && t.data_do <= granica)
@@ -72,11 +80,12 @@ export async function terminyDoPrzypomnienia(dni = 30) {
 }
 
 /** Liczniki do menu: terminy po czasie + w 14 dni, otwarte usterki (pilne osobno) */
-export async function licznikiFloty() {
+export async function licznikiFloty(zUkrytymi = false) {
   const db = await getDb();
-  const terminy = await terminyDoPrzypomnienia(14);
+  const terminy = await terminyDoPrzypomnienia(14, zUkrytymi);
   const [u] = await db.select({ otwarte: sql<number>`count(*)::int`, pilne: sql<number>`count(*) filter (where ${usterki.pilne})::int` })
-    .from(usterki).where(inArray(usterki.status, OTWARTE_USTERKI));
+    .from(usterki).innerJoin(pojazdy, eq(pojazdy.id, usterki.pojazdId))
+    .where(and(inArray(usterki.status, OTWARTE_USTERKI), notInArray(pojazdy.status, POZA_FLOTA), widocznePojazdy(zUkrytymi)));
   return { terminy: terminy.length, poTerminie: terminy.filter((t) => t.stan.kod === 'po').length, usterki: u.otwarte, pilne: u.pilne };
 }
 

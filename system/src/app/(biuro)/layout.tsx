@@ -9,7 +9,7 @@ import { liczbaPrzegladowPoTerminie } from '@/lib/przeglady';
 
 export default async function BiuroLayout({ children }: { children: React.ReactNode }) {
   const u = await wymagajBiura();
-  const [flota, gotowe, przegladyPo] = await Promise.all([licznikiFloty(), liczbaGotowych(), liczbaPrzegladowPoTerminie()]);
+  const [flota, gotowe, przegladyPo] = await Promise.all([licznikiFloty(u.rola === 'admin'), liczbaGotowych(u.rola === 'admin'), liczbaPrzegladowPoTerminie(u.rola === 'admin')]);
   const linki = [
     { href: '/zgloszenia', nazwa: 'Zgłoszenia' },
     { href: '/rozpiska', nazwa: 'Rozpiska' },

@@ -10,7 +10,7 @@ export type PojazdInfo = { id: string; nrRej: string; opis: string; status: stri
 export type NieobInfo = Record<string, { typ: string; status: string; od: string; do: string }>;
 export type Problem = { poziom: 'blad' | 'ostrzezenie'; klucz?: string; tekst: string };
 
-const NIEDOSTEPNE_AUTA: Record<string, string> = { serwis: 'w serwisie', nieczynny: 'nieczynne', sprzedany: 'sprzedane', wycofany: 'wycofane', do_rejestracji: 'niezarejestrowane', do_odbioru: 'nieodebrane' };
+const NIEDOSTEPNE_AUTA: Record<string, string> = { serwis: 'w serwisie', nieczynny: 'nieczynne', sprzedany: 'sprzedane', wycofany: 'wycofane', do_rejestracji: 'niezarejestrowane', do_odbioru: 'nieodebrane', prywatny: 'prywatne' };
 const BEZ_AUTA = ['B', 'I']; // sekcje bez pojazdu: Baza, Inne
 const plusDni = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 

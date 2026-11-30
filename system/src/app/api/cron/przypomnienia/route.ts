@@ -26,13 +26,13 @@ export async function GET(req: Request) {
   const terminy = await terminyDoPrzypomnienia(30);
   const wazne = terminy.filter((t) => t.stan.kod === 'po' || [30, 14, 7, 3, 1, 0].includes(t.stan.dni ?? -1));
   const db = await getDb();
-  const pilne = await db.select({ u: usterki, nrRej: pojazdy.nrRej }).from(usterki).innerJoin(pojazdy, eq(pojazdy.id, usterki.pojazdId))
+  const pilne = await db.select({ u: usterki, nrRej: pojazdy.nrRej, ukryty: pojazdy.ukryty, status: pojazdy.status }).from(usterki).innerJoin(pojazdy, eq(pojazdy.id, usterki.pojazdId))
     .where(inArray(usterki.status, OTWARTE_USTERKI)).orderBy(desc(usterki.utworzono));
-  const pilneOtwarte = pilne.filter((x) => x.u.pilne);
+  const pilneOtwarte = pilne.filter((x) => x.u.pilne && !x.ukryty && x.status !== 'prywatny' && !['sprzedany', 'wycofany'].includes(x.status));
 
   // dokumenty kierowców: te same progi co terminy floty
   const [dokumenty, ludzie, plan, auta] = await Promise.all([
-    dokumentyDoPrzypomnienia(30), db.select().from(pracownicy), przegladyPojazdow(), db.select().from(pojazdy),
+    dokumentyDoPrzypomnienia(30), db.select().from(pracownicy), przegladyPojazdow(undefined, { tylkoFlota: true, zUkrytymi: false }), db.select().from(pojazdy),
   ]);
   const osoba = new Map(ludzie.map((p) => [p.id, p]));
   const dok = dokumenty.filter((d) => statusPozwalaNaLogowanie(osoba.get(d.pracownikId)?.status ?? '') && (d.stan.kod === 'po' || [30, 14, 7, 3, 1, 0].includes(d.stan.dni ?? -1)));

@@ -3,15 +3,16 @@ import { notFound } from 'next/navigation';
 import { desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki, wizytySerwisowe } from '@/db/schema';
+import { tylkoDlaAdmina, STATUS_PRYWATNY } from '@/lib/flota';
 import { TYPY_TERMINOW, KATEGORIE_NAPRAW, STATUSY_POJAZDU, OTWARTE_USTERKI, nazwaTerminu, nazwaKategorii, stanTerminu, statusPojazdu, statusUsterki, zl } from '@/lib/flota';
 import { fmtData, fmtDataCzas, dzisISO } from '@/lib/zgloszenia';
-import { FormDane, FormTermin, FormNaprawa, FormDokument, FormPrzekazanie, FormPrzeglad } from '../formularze';
+import { FormDane, FormTermin, FormNaprawa, FormDokument, FormPrzekazanie, FormPrzeglad, FormSprzedaz } from '../formularze';
 import { wymagajBiura } from '@/lib/auth';
 import { przegladyPojazdow } from '@/lib/przeglady';
 import { TYPY_PRZEGLADOW, KOLOR_STANU, czynnosciZTekstu, nazwaPrzegladu } from '@/lib/przeglady-stan';
 import { problemEtoll, nazwaEtoll } from '@/lib/dokumenty-kierowcow';
 import { listaSerwisow, statusWizyty, OTWARTE_WIZYTY } from '@/lib/serwis';
-import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki, usunUsterke, odbierzZSerwisu } from '../actions';
+import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki, usunUsterke, odbierzZSerwisu, przelaczUkrycie, cofnijSprzedaz } from '../actions';
 import { UsterkaDodatki } from '@/components/usterka-dodatki';
 
 export const metadata = { title: 'Karta pojazdu' };
@@ -21,7 +22,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
   const u = await wymagajBiura();
   const db = await getDb();
   const [p] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
-  if (!p) notFound();
+  if (!p || (tylkoDlaAdmina(p) && u.rola !== 'admin')) notFound(); // ukryty / prywatny: tylko administrator
   const [terminy, listaNapraw, listaUsterek, pliki, wizyty, serwisy] = await Promise.all([
     db.select().from(pojazdyTerminy).where(eq(pojazdyTerminy.pojazdId, id)).orderBy(desc(pojazdyTerminy.dataDo)),
     db.select().from(naprawy).where(eq(naprawy.pojazdId, id)).orderBy(desc(naprawy.data)),
@@ -50,6 +51,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
         <span className="text-zinc-600">{p.marka} {p.model}</span>
         <span className={`rounded-full px-2 py-0.5 text-xs ${statusPojazdu(p.status).kolor}`}>{statusPojazdu(p.status).nazwa}</span>
         {p.przebieg && <span className="text-sm text-zinc-500">{p.przebieg.toLocaleString('pl-PL')} km{p.przebiegData && ` (${fmtData(p.przebiegData)})`}</span>}
+        {p.ukryty && <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-white" title="Widoczny tylko dla administratora">ukryty</span>}
         {p.etollTyp ? <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700" title={p.etollUwagi}>e-TOLL: {nazwaEtoll(p.etollTyp)}{p.etollNumer && ` · ${p.etollNumer}`}</span>
           : etoll && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{etoll}</span>}
       </div>
@@ -67,6 +69,16 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
           );
         })}
       </div>
+
+      {p.status === 'sprzedany' && (
+        <section className="karta flex flex-wrap items-center gap-3 border-zinc-300 bg-zinc-50 p-4 text-sm">
+          <b>Sprzedany{p.dataSprzedazy && ` ${fmtData(p.dataSprzedazy)}`}</b>
+          {p.nabywca && <span>nabywca: {p.nabywca}</span>}
+          {p.cenaSprzedazy && <span>cena netto: {zl(p.cenaSprzedazy)}</span>}
+          {p.sprzedazUwagi && <span className="text-zinc-600">{p.sprzedazUwagi}</span>}
+          {admin && <form action={cofnijSprzedaz} className="ml-auto"><input type="hidden" name="id" value={p.id} /><button className="text-xs text-zinc-500 underline">cofnij sprzedaż</button></form>}
+        </section>
+      )}
 
       <section className={`karta p-5 ${wizyta?.status === 'gotowy' ? 'border-sky-300 bg-sky-50' : ''}`}>
         <h3 className="mb-3 text-sm font-semibold">Serwis zewnętrzny</h3>
@@ -178,7 +190,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
 
           <section className="karta p-5">
             <h3 className="mb-3 text-sm font-semibold">Dane pojazdu</h3>
-            <FormDane p={p} statusy={STATUSY_POJAZDU} />
+            <FormDane p={p} statusy={STATUSY_POJAZDU.filter((s) => admin || s.kod !== STATUS_PRYWATNY)} />
           </section>
         </div>
 
@@ -197,6 +209,22 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
               {!terminy.length && <li className="py-2 text-zinc-500">Brak terminów.</li>}
             </ul>
           </section>
+          {admin && (
+            <section className="karta space-y-3 p-5">
+              <h3 className="text-sm font-semibold">Administracja pojazdem</h3>
+              <form action={przelaczUkrycie} className="space-y-1">
+                <input type="hidden" name="id" value={p.id} />
+                <button className="przycisk-jasny w-full" disabled={!p.ukryty && !!wizyta}>{p.ukryty ? 'Pokaż pojazd wszystkim' : 'Ukryj pojazd (widoczny tylko dla administratora)'}</button>
+                <p className="text-xs text-zinc-500">{p.ukryty ? 'Ukryty: dyspozytorzy, rozpiska, serwisy, kierowcy i przypomnienia e-mail go nie widzą.' : wizyta ? 'Auto jest w serwisie — ukrycie możliwe po odbiorze.' : 'Ukryty pojazd nie pojawia się dyspozytorom, w rozpisce, w panelu serwisów, u kierowców ani w przypomnieniach e-mail.'}</p>
+              </form>
+              {p.status !== 'sprzedany' && (
+                <details className="rounded-md border border-zinc-200 p-3">
+                  <summary className="cursor-pointer text-sm font-medium text-rose-700">Sprzedaż pojazdu</summary>
+                  <div className="mt-3"><FormSprzedaz pojazdId={p.id} dzis={dzisISO()} /></div>
+                </details>
+              )}
+            </section>
+          )}
           <section className="karta p-5">
             <h3 className="mb-3 text-sm font-semibold">Dokumenty</h3>
             <FormDokument pojazdId={p.id} />

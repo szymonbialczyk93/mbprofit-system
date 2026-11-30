@@ -20,7 +20,7 @@ export async function zglosUsterke(_: WynikUsterki, fd: FormData): Promise<Wynik
   if (kluczTablicy(tablica).length < 4) return { blad: 'Wpisz numer rejestracyjny auta, np. KR 7LF07.', ...echo };
   if (opis.length < 3) return { blad: 'Opisz usterkę.', ...echo };
   const db = await getDb();
-  const auta = await db.select().from(pojazdy).where(notInArray(pojazdy.status, POZA_FLOTA));
+  const auta = (await db.select().from(pojazdy).where(notInArray(pojazdy.status, POZA_FLOTA))).filter((a) => !a.ukryty && a.status !== 'prywatny');
   const p = auta.find((a) => a.nrRej && kluczTablicy(a.nrRej) === kluczTablicy(tablica));
   if (!p) return { blad: `Nie znaleziono auta o numerze „${tablica.toUpperCase()}” we flocie. Sprawdź numer albo zadzwoń do biura.`, ...echo };
 

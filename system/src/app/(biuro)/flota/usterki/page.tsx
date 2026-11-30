@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { wymagajBiura } from '@/lib/auth';
 import { getDb } from '@/db';
 import { usterki, pojazdy, pojazdyPliki } from '@/db/schema';
 import { UsterkaDodatki } from '@/components/usterka-dodatki';
-import { OTWARTE_USTERKI, statusUsterki, statusPojazdu } from '@/lib/flota';
+import { OTWARTE_USTERKI, statusUsterki, statusPojazdu, widocznePojazdy } from '@/lib/flota';
 import { fmtDataCzas } from '@/lib/zgloszenia';
 import { zmienStatusUsterki } from '../actions';
 
@@ -12,10 +13,11 @@ export const metadata = { title: 'Flota — usterki' };
 export default async function Usterki(props: PageProps<'/flota/usterki'>) {
   const sp = await props.searchParams;
   const wszystkie = sp.wszystkie === '1';
+  const admin = (await wymagajBiura()).rola === 'admin';
   const db = await getDb();
   const lista = await db.select({ u: usterki, nrRej: pojazdy.nrRej, marka: pojazdy.marka, model: pojazdy.model, status: pojazdy.status })
     .from(usterki).innerJoin(pojazdy, eq(pojazdy.id, usterki.pojazdId))
-    .where(wszystkie ? undefined : inArray(usterki.status, OTWARTE_USTERKI)).orderBy(desc(usterki.pilne), desc(usterki.utworzono)).limit(200);
+    .where(and(wszystkie ? undefined : inArray(usterki.status, OTWARTE_USTERKI), widocznePojazdy(admin))).orderBy(desc(usterki.pilne), desc(usterki.utworzono)).limit(200);
   const ids = lista.map((x) => x.u.id);
   const zdjecia = ids.length ? await db.select({ id: pojazdyPliki.id, usterkaId: pojazdyPliki.usterkaId }).from(pojazdyPliki).where(inArray(pojazdyPliki.usterkaId, ids)) : [];
   return (

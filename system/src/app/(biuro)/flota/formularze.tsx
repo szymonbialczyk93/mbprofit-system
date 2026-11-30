@@ -1,6 +1,6 @@
 'use client';
 import { useActionState } from 'react';
-import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, przekazDoSerwisu, zapiszPrzeglad, type Wynik } from './actions';
+import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, przekazDoSerwisu, zapiszPrzeglad, sprzedajPojazd, type Wynik } from './actions';
 import { CzynnosciPrzegladow } from '@/components/czynnosci-przegladow';
 import { TYPY_ETOLL } from '@/lib/dokumenty-kierowcow';
 
@@ -115,6 +115,20 @@ export function FormPrzeglad({ pojazdId, typ, p }: { pojazdId: string; typ: stri
       <label className="text-xs text-zinc-500" title="Ostatnia wymiana sprzed wprowadzenia systemu — punkt startowy, jeśli nie ma jej w historii napraw">ostatnia wymiana (start)<span className="flex gap-1"><input name="baza_data" type="date" defaultValue={p?.bazaData ?? ''} className="pole w-36 py-1" /><input name="baza_km" defaultValue={p?.bazaKm ?? ''} className="pole w-28 py-1" inputMode="numeric" placeholder="przy km" /></span></label>
       <button className="przycisk-jasny px-2 py-1 text-xs" disabled={trwa}>Zapisz</button>
       {(w.ok || w.blad) && <span className={`text-xs ${w.blad ? 'text-rose-600' : 'text-emerald-700'}`}>{w.blad ?? w.ok}</span>}
+    </form>
+  );
+}
+
+export function FormSprzedaz({ pojazdId, dzis }: { pojazdId: string; dzis: string }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(sprzedajPojazd, {});
+  return (
+    <form action={akcja} className="grid gap-2 sm:grid-cols-6" onSubmit={(e) => { if (!confirm('Oznaczyć pojazd jako sprzedany? Zniknie z floty, rozpiski i panelu serwisu.')) e.preventDefault(); }}>
+      <input type="hidden" name="id" value={pojazdId} />
+      <div><label className="etykieta" htmlFor="sp-data">Data sprzedaży</label><input id="sp-data" name="data_sprzedazy" type="date" defaultValue={dzis} max={dzis} className="pole" required /></div>
+      <div className="sm:col-span-2"><label className="etykieta" htmlFor="sp-nab">Nabywca</label><input id="sp-nab" name="nabywca" className="pole" placeholder="firma / osoba" /></div>
+      <div><label className="etykieta" htmlFor="sp-cena">Cena netto (zł)</label><input id="sp-cena" name="cena" className="pole" inputMode="decimal" /></div>
+      <div className="sm:col-span-2"><label className="etykieta" htmlFor="sp-uw">Uwagi (nr faktury, umowy)</label><input id="sp-uw" name="uwagi" className="pole" /></div>
+      <div className="flex items-center gap-3 sm:col-span-6"><button className="przycisk-jasny border-rose-300 text-rose-700" disabled={trwa}>Oznacz jako sprzedany</button><Komunikat w={w} /></div>
     </form>
   );
 }
