@@ -53,6 +53,8 @@ Import dziennika Excel:
 
 | Kto | Co robi |
 |---|---|
+| Biuro: wybór osób i aut | Pola kierowcy, pomocników i auta mają **wyszukiwanie** (kilka liter nazwiska / ksywki albo numeru rejestracyjnego, bez polskich znaków; klawiatura: strzałki, Enter, Esc). Na liście najpierw wolni; 🟠 z nazwą wiersza = już w rozpisce, ⛔ = nieobecny / auto niedostępne (serwis, pilna usterka, nieważne badanie lub OC), żółte = ostrzeżenia. Wypełnione pole osoby lub auta wpisanego dwa razy ma pomarańczową ramkę. |
+| Biuro: **sekcje** | Rozpiska → „Sekcje”: dodawanie sekcji (np. nowa gmina), zmiana nazwy (np. Kłaj → Wieliczka — obowiązuje też w historii, bo wiersze zapamiętują kod), kolejność, „bez auta” (np. Baza), wyłączanie nieużywanych. Usunąć można tylko sekcję bez wpisów. |
 | Biuro | Domyślnie na **jutro**. „Utwórz jako kopię z …” przenosi rejony, auta i składy z ostatniej rozpiski. Sekcje: Pojemniki, Śmieciarki, Worki szkło/bio, Niepołomice, Kłaj, Baza, Inne. **Publikacja** (błędy zawsze blokują; błędny zapis opublikowanej rozpiski jest odrzucany i kierowcy zachowują ostatnią poprawną wersję), **wydruk**, **kopiuj tekst** na komunikator. **Historia obecności**: miesięczna siatka liczona z rozpisek i urlopów (zastępuje arkusze miesięczne). |
 | Kierowca | Na górze ekranu w telefonie: przydział na dziś i jutro (sekcja, rejon, auto, z kim), gdy rozpiska jest opublikowana. |
 

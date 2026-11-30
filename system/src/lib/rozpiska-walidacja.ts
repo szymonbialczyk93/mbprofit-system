@@ -11,14 +11,14 @@ export type NieobInfo = Record<string, { typ: string; status: string; od: string
 export type Problem = { poziom: 'blad' | 'ostrzezenie'; klucz?: string; tekst: string };
 
 const NIEDOSTEPNE_AUTA: Record<string, string> = { serwis: 'w serwisie', nieczynny: 'nieczynne', sprzedany: 'sprzedane', wycofany: 'wycofane', do_rejestracji: 'niezarejestrowane', do_odbioru: 'nieodebrane', prywatny: 'prywatne' };
-const BEZ_AUTA = ['B', 'I']; // sekcje bez pojazdu: Baza, Inne
 const plusDni = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
 export function osobyWiersza(w: Wiersz): string[] {
   return [w.kierowcaId, ...w.pomocnicy].filter((x): x is string => !!x);
 }
 
-export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, OsobaInfo>, pojazdy: Map<string, PojazdInfo>, nieob: NieobInfo) {
+/** `bezAuta` — kody sekcji, w których kierowca bez auta nie jest problemem (domyślnie Baza, Inne) */
+export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, OsobaInfo>, pojazdy: Map<string, PojazdInfo>, nieob: NieobInfo, bezAuta: string[] = ['B', 'I']) {
   const problemy: Problem[] = [];
   const gdzieOsoba = new Map<string, string[]>();
   const gdzieAuto = new Map<string, string[]>();
@@ -61,7 +61,7 @@ export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, Osob
         else if (p.dataOc && p.dataOc <= plusDni(data, 7)) problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${p.nrRej}: OC kończy się ${p.dataOc}` });
       }
       if (!w.kierowcaId) problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${opisWiersza(w)}: auto bez kierowcy` });
-    } else if (w.kierowcaId && !BEZ_AUTA.includes(w.sekcja)) {
+    } else if (w.kierowcaId && !bezAuta.includes(w.sekcja)) {
       problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${opisWiersza(w)}: kierowca bez auta` });
     }
   }

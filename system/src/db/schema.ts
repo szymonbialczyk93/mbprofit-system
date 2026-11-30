@@ -192,6 +192,18 @@ export const limityUrlopow = pgTable('limity_urlopow', {
 
 // ─────────── Rozpiska dzienna ───────────
 
+/**
+ * Sekcje rozpiski (Pojemniki, Śmieciarki, Niepołomice…). Kod jest stały i zapisany w wierszach rozpiski,
+ * nazwę można zmienić (np. Kłaj → Wieliczka). Pusta tabela = sekcje domyślne (lib/rozpiska.ts).
+ */
+export const rozpiskaSekcje = pgTable('rozpiska_sekcje', {
+  kod: text('kod').primaryKey(),
+  nazwa: text('nazwa').notNull(),
+  kolejnosc: integer('kolejnosc').notNull().default(0),
+  bezAuta: boolean('bez_auta').notNull().default(false), // np. Baza, Inne — kierowca bez auta to nie błąd
+  aktywna: boolean('aktywna').notNull().default(true), // nieaktywna: nie pojawia się w nowych rozpiskach
+});
+
 export const rozpiski = pgTable('rozpiski', {
   data: date('data').primaryKey(),
   status: text('status').notNull().default('robocza'), // robocza | opublikowana

@@ -2,7 +2,7 @@ import 'server-only';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import type { Db } from '@/db/client';
-import { rozpiski, rozpiskaPozycje, pojazdy, pracownicy, usterki } from '@/db/schema';
+import { rozpiski, rozpiskaPozycje, pojazdy, pracownicy, usterki, rozpiskaSekcje } from '@/db/schema';
 import { aktywniPracownicy, nieobecnosciWOkresie } from './urlopy';
 import type { Wiersz, OsobaInfo, PojazdInfo, NieobInfo } from './rozpiska-walidacja';
 import { aktualneDokumenty } from './dokumenty';
@@ -10,10 +10,18 @@ import { przegladyPojazdow } from './przeglady';
 import { nazwaPrzegladu } from './przeglady-stan';
 import { DOKUMENTY_BLOKUJACE, wymagaEtoll } from './dokumenty-kierowcow';
 
-export const SEKCJE_DOMYSLNE = [
-  { kod: 'P', nazwa: 'Pojemniki' }, { kod: 'S', nazwa: 'Śmieciarki' }, { kod: 'W', nazwa: 'Worki szkło' }, { kod: 'BIO', nazwa: 'Worki bio' },
-  { kod: 'N', nazwa: 'Niepołomice' }, { kod: 'K', nazwa: 'Kłaj' }, { kod: 'B', nazwa: 'Baza' }, { kod: 'I', nazwa: 'Inne zespoły' },
-];
+export type Sekcja = { kod: string; nazwa: string; kolejnosc: number; bezAuta: boolean; aktywna: boolean };
+/** Sekcje startowe — używane, dopóki biuro nie zmieni listy sekcji (wtedy zapisują się w tabeli rozpiska_sekcje) */
+export const SEKCJE_DOMYSLNE: Sekcja[] = [
+  ['P', 'Pojemniki'], ['S', 'Śmieciarki'], ['W', 'Worki szkło'], ['BIO', 'Worki bio'], ['N', 'Niepołomice'], ['K', 'Kłaj'], ['B', 'Baza', true], ['I', 'Inne zespoły', true],
+].map(([kod, nazwa, bezAuta], i) => ({ kod: kod as string, nazwa: nazwa as string, kolejnosc: i + 1, bezAuta: !!bezAuta, aktywna: true }));
+
+/** Sekcje rozpiski w kolejności (z bazy albo domyślne) */
+export async function pobierzSekcje(polaczenie?: Db): Promise<Sekcja[]> {
+  const db = polaczenie ?? await getDb();
+  const lista = await db.select().from(rozpiskaSekcje).orderBy(asc(rozpiskaSekcje.kolejnosc), asc(rozpiskaSekcje.kod));
+  return lista.length ? lista : SEKCJE_DOMYSLNE;
+}
 
 export async function pobierzRozpiske(data: string) {
   const db = await getDb();
@@ -44,13 +52,14 @@ export async function listaRozpisek(limit = 14) {
 /** Wszystko, czego edytor potrzebuje do walidacji na żywo */
 export async function daneDoEdytora(data: string, polaczenie?: Db) {
   const db = polaczenie ?? await getDb();
-  const [ludzie, auta, nieob, pilne, dokumenty, przeglady] = await Promise.all([
+  const [ludzie, auta, nieob, pilne, dokumenty, przeglady, sekcje] = await Promise.all([
     aktywniPracownicy(db),
     db.select().from(pojazdy).where(and(inArray(pojazdy.status, ['aktywny', 'serwis', 'nieczynny', 'do_rejestracji', 'do_odbioru']), eq(pojazdy.ukryty, false))).orderBy(asc(pojazdy.nrRej)),
     nieobecnosciWOkresie(data, data, db),
     db.select({ pojazdId: usterki.pojazdId, opis: usterki.opis }).from(usterki).where(and(eq(usterki.pilne, true), inArray(usterki.status, ['nowa', 'w_naprawie']))),
     aktualneDokumenty(),
     przegladyPojazdow(),
+    pobierzSekcje(db),
   ]);
   const pilnaUsterka = new Map(pilne.map((u) => [u.pojazdId, u.opis]));
   const osoby: OsobaInfo[] = ludzie.map((p) => ({
@@ -63,7 +72,7 @@ export async function daneDoEdytora(data: string, polaczenie?: Db) {
     brakEtoll: !a.etollTyp && wymagaEtoll(a) === 'tak' }));
   const n: NieobInfo = {};
   for (const x of nieob) n[x.pracownikId] = { typ: x.typ, status: x.status, od: x.od, do: x.do };
-  return { osoby, pojazdy: pojazdyInfo, nieob: n };
+  return { osoby, pojazdy: pojazdyInfo, nieob: n, sekcjeBezAuta: sekcje.filter((s) => s.bezAuta).map((s) => s.kod) };
 }
 
 /** Rozpiski (opublikowane) dla kierowcy: dziś i jutro */
@@ -79,9 +88,10 @@ export async function przydzialyKierowcy(pracownikId: string, daty: string[]) {
     ids.size ? db.select().from(pracownicy).where(inArray(pracownicy.id, [...ids])) : [],
     autaIds.length ? db.select().from(pojazdy).where(inArray(pojazdy.id, autaIds)) : [],
   ]);
+  const sekcje = await pobierzSekcje(db);
   const imie = (id: string | null) => { const o = ludzie.find((l) => l.id === id); return o ? (o.pseudonim || `${o.imie} ${o.nazwisko}`) : ''; };
   return moje.map(({ p }) => ({
-    data: p.data, sekcja: SEKCJE_DOMYSLNE.find((s) => s.kod === p.sekcja)?.nazwa ?? p.sekcja, nazwa: p.nazwa, uwagi: p.uwagi,
+    data: p.data, sekcja: sekcje.find((s) => s.kod === p.sekcja)?.nazwa ?? p.sekcja, nazwa: p.nazwa, uwagi: p.uwagi,
     auto: auta.find((a) => a.id === p.pojazdId)?.nrRej ?? '', kierowca: imie(p.kierowcaId), jaKierowca: p.kierowcaId === pracownikId,
     zespol: [p.kierowcaId, p.pomocnik1Id, p.pomocnik2Id, p.pomocnik3Id].filter((x) => x && x !== pracownikId).map(imie),
   }));

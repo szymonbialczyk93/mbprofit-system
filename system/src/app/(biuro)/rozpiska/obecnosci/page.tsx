@@ -4,7 +4,7 @@ import { getDb } from '@/db';
 import { rozpiskaPozycje } from '@/db/schema';
 import { aktywniPracownicy, nieobecnosciWOkresie, typNieob } from '@/lib/urlopy';
 import { zakres, weekend, swieto, dzienTygodnia } from '@/lib/dni-robocze';
-import { SEKCJE_DOMYSLNE } from '@/lib/rozpiska';
+import { pobierzSekcje } from '@/lib/rozpiska';
 import { dzisISO } from '@/lib/zgloszenia';
 
 export const metadata = { title: 'Historia obecności' };
@@ -12,6 +12,7 @@ const MIES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lip
 
 export default async function Obecnosci(props: PageProps<'/rozpiska/obecnosci'>) {
   const sp = await props.searchParams;
+  const sekcje = await pobierzSekcje();
   const m = typeof sp.m === 'string' && /^\d{4}-\d{2}$/.test(sp.m) ? sp.m : dzisISO().slice(0, 7);
   const [y, mm] = m.split('-').map(Number);
   const od = `${m}-01`, doD = new Date(Date.UTC(y, mm, 0)).toISOString().slice(0, 10);
@@ -47,7 +48,7 @@ export default async function Obecnosci(props: PageProps<'/rozpiska/obecnosci'>)
           <Link href={`/rozpiska/obecnosci?m=${przes(1)}`} className="przycisk-jasny px-3" aria-label="Następny miesiąc">→</Link>
         </div>
       </div>
-      <p className="text-xs text-zinc-600">Kody pracy: {SEKCJE_DOMYSLNE.map((s) => `${s.kod} ${s.nazwa}`).join(' · ')}. Nieobecności (kolor): U, UZ, L4, X, UB, O. Dni bez rozpiski są szare. Liczone automatycznie z rozpisek i modułu urlopów.</p>
+      <p className="text-xs text-zinc-600">Kody pracy: {sekcje.map((s) => `${s.kod} ${s.nazwa}`).join(' · ')}. Nieobecności (kolor): U, UZ, L4, X, UB, O. Dni bez rozpiski są szare. Liczone automatycznie z rozpisek i modułu urlopów.</p>
       <div className="karta overflow-x-auto">
         <table className="w-full border-collapse text-[11px]">
           <thead><tr className="border-b border-zinc-200">
@@ -64,7 +65,7 @@ export default async function Obecnosci(props: PageProps<'/rozpiska/obecnosci'>)
                 if (w) ilePraca++;
                 if (b && !weekend(d) && !swieto(d)) ileBrak++;
                 if (b) return <td key={d} className="p-0.5" title={typNieob(b).nazwa}><div className={`rounded-sm text-center font-semibold text-white ${typNieob(b).kolor}`}>{b}</div></td>;
-                if (w) return <td key={d} className="p-0.5 text-center font-medium text-zinc-800" title={SEKCJE_DOMYSLNE.find((s) => s.kod === w)?.nazwa}>{w}</td>;
+                if (w) return <td key={d} className="p-0.5 text-center font-medium text-zinc-800" title={sekcje.find((s) => s.kod === w)?.nazwa}>{w}</td>;
                 return <td key={d} className={weekend(d) || swieto(d) || !dniZRozpiska.has(d) ? 'bg-zinc-50' : ''} />;
               });
               return (

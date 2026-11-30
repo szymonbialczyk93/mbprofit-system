@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { pobierzRozpiske, poprzedniaRozpiska, daneDoEdytora, listaRozpisek, SEKCJE_DOMYSLNE } from '@/lib/rozpiska';
+import { pobierzRozpiske, poprzedniaRozpiska, daneDoEdytora, listaRozpisek, pobierzSekcje } from '@/lib/rozpiska';
 import { dzienTygodnia, swieto, weekend } from '@/lib/dni-robocze';
 import { dzisISO, fmtData } from '@/lib/zgloszenia';
 import { EdytorRozpiski } from './edytor';
@@ -28,12 +28,13 @@ export default async function Rozpiska(props: PageProps<'/rozpiska'>) {
         </div>
         <span className="font-medium">{fmtData(data)} · {dzien}{(weekend(data) || swieto(data)) && <span className="ml-2 rounded bg-zinc-200 px-1.5 text-xs">{swieto(data) ?? 'weekend'}</span>}</span>
         {data !== jutro && <Link href="/rozpiska" className="text-sm text-marka underline">jutro</Link>}
-        <Link href="/rozpiska/obecnosci" className="ml-auto text-sm text-marka underline">Historia obecności →</Link>
+        <Link href="/rozpiska/sekcje" className="ml-auto text-sm text-marka underline">Sekcje</Link>
+        <Link href="/rozpiska/obecnosci" className="text-sm text-marka underline">Historia obecności →</Link>
       </div>
 
       {r ? (
         <>
-          <EdytorRozpiski key={data} data={data} dzienTyg={dzienTygodnia(data)} status={r.status} wiersze={r.wiersze} sekcje={SEKCJE_DOMYSLNE} {...await daneDoEdytora(data)} />
+          <EdytorRozpiski key={data} data={data} dzienTyg={dzienTygodnia(data)} status={r.status} wiersze={r.wiersze} sekcje={await pobierzSekcje()} {...await daneDoEdytora(data)} />
           <form action={usunRozpiske} className="text-right"><input type="hidden" name="data" value={data} /><button className="text-xs text-rose-600 underline">usuń rozpiskę z tego dnia (tylko administrator)</button></form>
         </>
       ) : (

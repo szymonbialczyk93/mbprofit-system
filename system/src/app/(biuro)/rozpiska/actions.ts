@@ -43,7 +43,7 @@ function sprawdzWiersze(wiersze: unknown): Wiersz[] | null {
 
 async function bledyRozpiski(data: string, wiersze: Wiersz[], db: Db) {
   const d = await daneDoEdytora(data, db);
-  const { problemy } = waliduj(data, wiersze, new Map(d.osoby.map((o) => [o.id, o])), new Map(d.pojazdy.map((p) => [p.id, p])), d.nieob);
+  const { problemy } = waliduj(data, wiersze, new Map(d.osoby.map((o) => [o.id, o])), new Map(d.pojazdy.map((p) => [p.id, p])), d.nieob, d.sekcjeBezAuta);
   return [...new Set(problemy.filter((p) => p.poziom === 'blad').map((p) => p.tekst))];
 }
 

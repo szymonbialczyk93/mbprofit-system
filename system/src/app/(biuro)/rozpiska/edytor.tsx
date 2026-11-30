@@ -3,26 +3,30 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { waliduj, osobyWiersza, type Wiersz, type OsobaInfo, type PojazdInfo, type NieobInfo } from '@/lib/rozpiska-walidacja';
 import { zapiszRozpiske, opublikuj, cofnijPublikacje, type WynikZapisu } from './actions';
-import { WyborOsoby, type GdzieOsoba } from './wybor-osoby';
+import { WyborOsoby, WyborAuta, type GdzieOsoba } from './wybor-osoby';
 
 type Props = {
   data: string; dzienTyg: string; status: string; wiersze: Wiersz[];
-  osoby: OsobaInfo[]; pojazdy: PojazdInfo[]; nieob: NieobInfo; sekcje: { kod: string; nazwa: string }[];
+  osoby: OsobaInfo[]; pojazdy: PojazdInfo[]; nieob: NieobInfo; sekcje: { kod: string; nazwa: string; bezAuta: boolean; aktywna: boolean }[]; sekcjeBezAuta?: string[];
 };
 
 let licznik = 0;
 const nowyKlucz = () => `n${Date.now()}-${licznik++}`;
 
-export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, pojazdy, nieob, sekcje }: Props) {
+export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, pojazdy, nieob, sekcje: wszystkieSekcje }: Props) {
   const [wiersze, setWiersze] = useState<Wiersz[]>(start);
   const [zmiany, setZmiany] = useState(false);
   const [komunikat, setKomunikat] = useState<{ typ: 'ok' | 'blad'; tekst: string; lista?: string[] } | null>(null);
   const [trwa, start2] = useTransition();
   const router = useRouter();
 
+  // nieaktywne sekcje pokazujemy tylko, gdy ta rozpiska ma w nich wiersze; nieznane kody (np. po usunięciu) — na końcu
+  const sekcje = [...wszystkieSekcje.filter((s) => s.aktywna || wiersze.some((w) => w.sekcja === s.kod)),
+    ...[...new Set(wiersze.map((w) => w.sekcja))].filter((k) => !wszystkieSekcje.some((s) => s.kod === k)).map((k) => ({ kod: k, nazwa: k, bezAuta: false, aktywna: false }))];
+  const bezAuta = useMemo(() => wszystkieSekcje.filter((s) => s.bezAuta).map((s) => s.kod), [wszystkieSekcje]);
   const mapaOsob = useMemo(() => new Map(osoby.map((o) => [o.id, o])), [osoby]);
   const mapaAut = useMemo(() => new Map(pojazdy.map((p) => [p.id, p])), [pojazdy]);
-  const { problemy, przypisani } = useMemo(() => waliduj(data, wiersze, mapaOsob, mapaAut, nieob), [data, wiersze, mapaOsob, mapaAut, nieob]);
+  const { problemy, przypisani } = useMemo(() => waliduj(data, wiersze, mapaOsob, mapaAut, nieob, bezAuta), [data, wiersze, mapaOsob, mapaAut, nieob, bezAuta]);
   const problemyWiersza = useMemo(() => {
     const m = new Map<string, typeof problemy>();
     for (const p of problemy) if (p.klucz) m.set(p.klucz, [...(m.get(p.klucz) ?? []), p]);
@@ -98,6 +102,11 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
     for (const w of wiersze) for (const id of osobyWiersza(w)) m.set(id, [...(m.get(id) ?? []), { klucz: w.klucz, opis: [w.sekcja, w.nazwa].filter(Boolean).join(' ') || w.sekcja }]);
     return m;
   }, [wiersze]);
+  const gdzieAuto = useMemo(() => {
+    const m: GdzieOsoba = new Map();
+    for (const w of wiersze) if (w.pojazdId) m.set(w.pojazdId, [...(m.get(w.pojazdId) ?? []), { klucz: w.klucz, opis: [w.sekcja, w.nazwa].filter(Boolean).join(' ') || w.sekcja }]);
+    return m;
+  }, [wiersze]);
   const wspolne = { osoby, nieob, gdzie };
 
   return (
@@ -150,10 +159,7 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
                             <tr key={w.klucz} className={`border-t border-zinc-100 align-top ${blad ? 'bg-rose-50' : pr.length ? 'bg-amber-50' : ''}`}>
                               <td className="px-2 py-1"><input value={w.nazwa} onChange={(e) => zmien(w.klucz, (x) => ({ ...x, nazwa: e.target.value }))} className="pole px-1.5 py-1 text-xs" aria-label="Rejon / trasa" /></td>
                               <td className="px-1 py-1">
-                                <select aria-label="Auto" value={w.pojazdId ?? ''} onChange={(e) => zmien(w.klucz, (x) => ({ ...x, pojazdId: e.target.value || null }))} className="pole w-full min-w-28 px-1.5 py-1 text-xs">
-                                  <option value="">—</option>
-                                  {pojazdy.map((p) => <option key={p.id} value={p.id}>{p.status !== 'aktywny' ? '⛔ ' : ''}{p.nrRej} · {p.opis}</option>)}
-                                </select>
+                                <WyborAuta kluczWiersza={w.klucz} value={w.pojazdId} onChange={(v) => zmien(w.klucz, (x) => ({ ...x, pojazdId: v }))} pojazdy={pojazdy} gdzie={gdzieAuto} data={data} />
                               </td>
                               <td className="px-1 py-1"><WyborOsoby {...wspolne} kluczWiersza={w.klucz} label="Kierowca" value={w.kierowcaId} onChange={(v) => zmien(w.klucz, (x) => ({ ...x, kierowcaId: v }))} /></td>
                               {[0, 1, 2].map((k) => (

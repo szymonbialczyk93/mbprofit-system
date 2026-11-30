@@ -10,7 +10,7 @@ export const TABELE: Table[] = [
   s.pracownicy, s.pojazdy, s.brygadyMpo, s.slownik, s.uzytkownicy,
   s.zgloszenia, s.zdarzenia, s.zdjecia,
   s.nieobecnosci, s.limityUrlopow,
-  s.rozpiski, s.rozpiskaPozycje,
+  s.rozpiskaSekcje, s.rozpiski, s.rozpiskaPozycje,
   s.pojazdyTerminy, s.wizytySerwisowe, s.naprawy, s.usterki, s.pojazdyPliki,
   s.pojazdyPrzeglady, s.pracownicyTerminy,
 ];

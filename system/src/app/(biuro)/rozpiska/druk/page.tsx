@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { pobierzRozpiske, daneDoEdytora, SEKCJE_DOMYSLNE } from '@/lib/rozpiska';
+import { pobierzRozpiske, daneDoEdytora, pobierzSekcje } from '@/lib/rozpiska';
 import { osobyWiersza } from '@/lib/rozpiska-walidacja';
 import { fmtData } from '@/lib/zgloszenia';
 import { DrukujAuto } from './drukuj';
@@ -22,7 +22,7 @@ export default async function Druk(props: PageProps<'/rozpiska/druk'>) {
       <h1 className="text-xl font-bold">ROZPISKA — {fmtData(data)} ({DNI[new Date(`${data}T00:00:00Z`).getUTCDay()]})</h1>
       <p className="mb-4 text-xs text-zinc-500">{r.status === 'opublikowana' ? `opublikowana: ${r.opublikowal}` : 'wersja robocza'}</p>
       <div className="columns-2 gap-6 print:columns-2">
-        {SEKCJE_DOMYSLNE.map((s) => {
+        {(await pobierzSekcje()).map((s) => {
           const ws = r.wiersze.filter((w) => w.sekcja === s.kod && (w.pojazdId || osobyWiersza(w).length));
           if (!ws.length) return null;
           return (
