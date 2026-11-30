@@ -1,6 +1,7 @@
 'use client';
 import { useActionState, useMemo, useRef, useState } from 'react';
 import { zalogujBiuro, zalogujKierowce, type StanLogowania } from './actions';
+import { bezOgonkow } from '@/lib/szukaj';
 
 export function FormularzBiura() {
   const [stan, akcja, trwa] = useActionState<StanLogowania, FormData>(zalogujBiuro, {});
@@ -20,8 +21,6 @@ export function FormularzBiura() {
   );
 }
 
-/** Do wyszukiwania: małe litery bez polskich znaków („Łukasz” → „lukasz”) */
-const bezOgonkow = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const MAX_PODPOWIEDZI = 8;
 
 export function FormularzKierowcy({ kierowcy }: { kierowcy: { id: string; etykieta: string }[] }) {

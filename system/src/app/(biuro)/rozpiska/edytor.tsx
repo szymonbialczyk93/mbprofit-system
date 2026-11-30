@@ -3,28 +3,12 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { waliduj, osobyWiersza, type Wiersz, type OsobaInfo, type PojazdInfo, type NieobInfo } from '@/lib/rozpiska-walidacja';
 import { zapiszRozpiske, opublikuj, cofnijPublikacje, type WynikZapisu } from './actions';
+import { WyborOsoby, type GdzieOsoba } from './wybor-osoby';
 
 type Props = {
   data: string; dzienTyg: string; status: string; wiersze: Wiersz[];
   osoby: OsobaInfo[]; pojazdy: PojazdInfo[]; nieob: NieobInfo; sekcje: { kod: string; nazwa: string }[];
 };
-
-/** Wybór osoby: ⛔ nieobecni, • już przypisani w innym wierszu */
-function SelOsoba({ w, value, onChange, label, osoby, nieob, przypisani }: {
-  w: Wiersz; value: string | null; onChange: (v: string | null) => void; label: string; osoby: OsobaInfo[]; nieob: NieobInfo; przypisani: Set<string>;
-}) {
-  return (
-    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}
-      className={`pole w-full min-w-32 px-1.5 py-1 text-xs ${value && nieob[value] ? 'border-rose-400 bg-rose-50' : ''}`}>
-      <option value="">—</option>
-      {osoby.map((o) => {
-        const n = nieob[o.id];
-        const gdzieIndziej = przypisani.has(o.id) && !osobyWiersza(w).includes(o.id);
-        return <option key={o.id} value={o.id}>{n ? `⛔ ${n.typ} · ` : gdzieIndziej ? '• ' : ''}{o.etykieta}</option>;
-      })}
-    </select>
-  );
-}
 
 let licznik = 0;
 const nowyKlucz = () => `n${Date.now()}-${licznik++}`;
@@ -108,7 +92,13 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
     setKomunikat({ typ: 'ok', tekst: 'Skopiowano rozpiskę jako tekst — wklej np. na komunikator.' });
   };
 
-  const wspolne = { osoby, nieob, przypisani };
+  // gdzie kto jest wpisany (do oznaczenia 🟠 w wyborze osoby)
+  const gdzie = useMemo(() => {
+    const m: GdzieOsoba = new Map();
+    for (const w of wiersze) for (const id of osobyWiersza(w)) m.set(id, [...(m.get(id) ?? []), { klucz: w.klucz, opis: [w.sekcja, w.nazwa].filter(Boolean).join(' ') || w.sekcja }]);
+    return m;
+  }, [wiersze]);
+  const wspolne = { osoby, nieob, gdzie };
 
   return (
     <div className="space-y-4">
@@ -165,9 +155,9 @@ export function EdytorRozpiski({ data, dzienTyg, status, wiersze: start, osoby, 
                                   {pojazdy.map((p) => <option key={p.id} value={p.id}>{p.status !== 'aktywny' ? '⛔ ' : ''}{p.nrRej} · {p.opis}</option>)}
                                 </select>
                               </td>
-                              <td className="px-1 py-1"><SelOsoba {...wspolne} w={w} label="Kierowca" value={w.kierowcaId} onChange={(v) => zmien(w.klucz, (x) => ({ ...x, kierowcaId: v }))} /></td>
+                              <td className="px-1 py-1"><WyborOsoby {...wspolne} kluczWiersza={w.klucz} label="Kierowca" value={w.kierowcaId} onChange={(v) => zmien(w.klucz, (x) => ({ ...x, kierowcaId: v }))} /></td>
                               {[0, 1, 2].map((k) => (
-                                <td key={k} className="px-1 py-1"><SelOsoba {...wspolne} w={w} label={`Pomocnik ${k + 1}`} value={w.pomocnicy[k]} onChange={(v) => zmien(w.klucz, (x) => ({ ...x, pomocnicy: x.pomocnicy.map((p, i) => (i === k ? v : p)) }))} /></td>
+                                <td key={k} className="px-1 py-1"><WyborOsoby {...wspolne} kluczWiersza={w.klucz} label={`Pomocnik ${k + 1}`} value={w.pomocnicy[k]} onChange={(v) => zmien(w.klucz, (x) => ({ ...x, pomocnicy: x.pomocnicy.map((p, i) => (i === k ? v : p)) }))} /></td>
                               ))}
                               <td className="px-1 py-1"><input value={w.uwagi} onChange={(e) => zmien(w.klucz, (x) => ({ ...x, uwagi: e.target.value }))} className="pole min-w-24 px-1.5 py-1 text-xs" aria-label="Uwagi" /></td>
                               <td className="whitespace-nowrap px-1 py-1 text-zinc-400">
