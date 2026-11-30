@@ -2,11 +2,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export function ZakladkiFloty({ terminy, poTerminie, usterki }: { terminy: number; poTerminie: number; usterki: number }) {
+export function ZakladkiFloty({ terminy, poTerminie, usterki, przeglady, przegladyPo }: { terminy: number; poTerminie: number; usterki: number; przeglady: number; przegladyPo: number }) {
   const path = usePathname();
   const z = [
     { href: '/flota', nazwa: 'Pojazdy', akt: path === '/flota' || /^\/flota\/V/.test(path) },
     { href: '/flota/terminy', nazwa: 'Terminy', licznik: terminy, czerwony: poTerminie > 0, akt: path === '/flota/terminy' },
+    { href: '/flota/przeglady', nazwa: 'Przeglądy', licznik: przeglady, czerwony: przegladyPo > 0, akt: path === '/flota/przeglady' },
     { href: '/flota/usterki', nazwa: 'Usterki', licznik: usterki, akt: path === '/flota/usterki' },
     { href: '/flota/koszty', nazwa: 'Koszty', akt: path === '/flota/koszty' },
   ];

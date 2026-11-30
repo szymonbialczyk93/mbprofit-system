@@ -16,6 +16,8 @@ export const pracownicy = pgTable('pracownicy', {
   telefon: text('telefon').notNull().default(''),
   aliasy: text('aliasy').notNull().default(''),
   pinHash: text('pin_hash'), // logowanie kierowcy w aplikacji na telefonie
+  nrPrawaJazdy: text('nr_prawa_jazdy').notNull().default(''),
+  kategoriePj: text('kategorie_pj').notNull().default(''), // np. B, C, C+E
   bledneLogowania: integer('bledne_logowania').notNull().default(0),
   blokadaDo: timestamp('blokada_do', { withTimezone: true }),
 });
@@ -39,6 +41,10 @@ export const pojazdy = pgTable('pojazdy', {
   przebieg: integer('przebieg'), // ostatni znany stan licznika (km)
   przebiegData: date('przebieg_data'),
   dmc: text('dmc').notNull().default(''),
+  // e-TOLL (pojazdy > 3,5 t DMC): sposób rozliczania i numer urządzenia / identyfikator
+  etollTyp: text('etoll_typ').notNull().default(''), // '' | obu | aplikacja | zsl | zwolniony
+  etollNumer: text('etoll_numer').notNull().default(''),
+  etollUwagi: text('etoll_uwagi').notNull().default(''),
 });
 
 /** Brygady MPO (np. 32BR) — odbiorcy zgłoszeń bez dostępu do aplikacji */
@@ -251,10 +257,27 @@ export const naprawy = pgTable('naprawy', {
   kosztNetto: numeric('koszt_netto', { precision: 12, scale: 2 }),
   nrFaktury: text('nr_faktury').notNull().default(''),
   serwisId: integer('serwis_id').references(() => uzytkownicy.id, { onDelete: 'set null' }), // wpis dodany przez serwis zewnętrzny
+  czynnosci: text('czynnosci').notNull().default(''), // wykonane wymiany z planu przeglądów, np. „olej_silnik,olej_skrzynia”
   wizytaId: integer('wizyta_id').references(() => wizytySerwisowe.id, { onDelete: 'set null' }),
   utworzyl: text('utworzyl').notNull().default(''),
   utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('naprawy_poj_idx').on(t.pojazdId, t.data)]);
+
+/**
+ * Plan przeglądów okresowych (interwały ustawia administrator): wymiana należna po upływie czasu LUB przebiegu,
+ * liczonych od ostatniej wymiany (wpis w historii napraw z daną czynnością albo punkt startowy wpisany ręcznie).
+ */
+export const pojazdyPrzeglady = pgTable('pojazdy_przeglady', {
+  id: serial('id').primaryKey(),
+  pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
+  typ: text('typ').notNull(), // olej_silnik | olej_hydraulika | olej_skrzynia | olej_dyferencjal
+  interwalKm: integer('interwal_km'),
+  interwalMies: integer('interwal_mies'),
+  bazaData: date('baza_data'), // ostatnia wymiana sprzed systemu (punkt startowy)
+  bazaKm: integer('baza_km'),
+  zmienil: text('zmienil').notNull().default(''),
+  zmieniono: timestamp('zmieniono', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('przeglady_poj_typ_idx').on(t.pojazdId, t.typ)]);
 
 export const usterki = pgTable('usterki', {
   id: serial('id').primaryKey(),
@@ -286,6 +309,18 @@ export const pojazdyPliki = pgTable('pojazdy_pliki', {
   kto: text('kto').notNull().default(''),
   kiedy: timestamp('kiedy', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Terminy dokumentów kierowców (prawo jazdy, badania, kwalifikacja…) — aktualny = najpóźniejszy danego typu */
+export const pracownicyTerminy = pgTable('pracownicy_terminy', {
+  id: serial('id').primaryKey(),
+  pracownikId: text('pracownik_id').notNull().references(() => pracownicy.id, { onDelete: 'cascade' }),
+  typ: text('typ').notNull(),
+  dataDo: date('data_do').notNull(),
+  numer: text('numer').notNull().default(''),
+  uwagi: text('uwagi').notNull().default(''),
+  utworzyl: text('utworzyl').notNull().default(''),
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('prac_terminy_idx').on(t.pracownikId, t.typ)]);
 
 export type Zgloszenie = typeof zgloszenia.$inferSelect;
 export type Nieobecnosc = typeof nieobecnosci.$inferSelect;

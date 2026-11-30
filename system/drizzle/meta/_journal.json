@@ -50,6 +50,13 @@
       "when": 1796056660142,
       "tag": "0006_serwis",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796057469037,
+      "tag": "0007_przeglady_dokumenty",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,10 @@ import type { Db } from '@/db/client';
 import { rozpiski, rozpiskaPozycje, pojazdy, pracownicy, usterki } from '@/db/schema';
 import { aktywniPracownicy, nieobecnosciWOkresie } from './urlopy';
 import type { Wiersz, OsobaInfo, PojazdInfo, NieobInfo } from './rozpiska-walidacja';
+import { aktualneDokumenty } from './dokumenty';
+import { przegladyPojazdow } from './przeglady';
+import { nazwaPrzegladu } from './przeglady-stan';
+import { DOKUMENTY_BLOKUJACE, wymagaEtoll } from './dokumenty-kierowcow';
 
 export const SEKCJE_DOMYSLNE = [
   { kod: 'P', nazwa: 'Pojemniki' }, { kod: 'S', nazwa: 'Śmieciarki' }, { kod: 'W', nazwa: 'Worki szkło' }, { kod: 'BIO', nazwa: 'Worki bio' },
@@ -40,18 +44,23 @@ export async function listaRozpisek(limit = 14) {
 /** Wszystko, czego edytor potrzebuje do walidacji na żywo */
 export async function daneDoEdytora(data: string, polaczenie?: Db) {
   const db = polaczenie ?? await getDb();
-  const [ludzie, auta, nieob, pilne] = await Promise.all([
+  const [ludzie, auta, nieob, pilne, dokumenty, przeglady] = await Promise.all([
     aktywniPracownicy(db),
     db.select().from(pojazdy).where(inArray(pojazdy.status, ['aktywny', 'serwis', 'nieczynny', 'do_rejestracji', 'do_odbioru'])).orderBy(asc(pojazdy.nrRej)),
     nieobecnosciWOkresie(data, data, db),
     db.select({ pojazdId: usterki.pojazdId, opis: usterki.opis }).from(usterki).where(and(eq(usterki.pilne, true), inArray(usterki.status, ['nowa', 'w_naprawie']))),
+    aktualneDokumenty(),
+    przegladyPojazdow(),
   ]);
   const pilnaUsterka = new Map(pilne.map((u) => [u.pojazdId, u.opis]));
   const osoby: OsobaInfo[] = ludzie.map((p) => ({
     id: p.id, stanowisko: p.stanowisko,
+    dokumenty: dokumenty.filter((d) => d.pracownikId === p.id && DOKUMENTY_BLOKUJACE.includes(d.typ)).map((d) => ({ typ: d.typ, dataDo: d.dataDo })),
     etykieta: p.pseudonim ? `${p.pseudonim} — ${p.nazwisko} ${p.imie}`.trim() : `${p.nazwisko} ${p.imie}`.trim(),
   }));
-  const pojazdyInfo: PojazdInfo[] = auta.filter((a) => a.nrRej).map((a) => ({ id: a.id, nrRej: a.nrRej, opis: `${a.marka} ${a.model}`.trim(), status: a.status, dataBadania: a.dataBadania, dataOc: a.dataOc, usterkaPilna: pilnaUsterka.get(a.id) }));
+  const pojazdyInfo: PojazdInfo[] = auta.filter((a) => a.nrRej).map((a) => ({ id: a.id, nrRej: a.nrRej, opis: `${a.marka} ${a.model}`.trim(), status: a.status, dataBadania: a.dataBadania, dataOc: a.dataOc, usterkaPilna: pilnaUsterka.get(a.id),
+    przegladyPo: (przeglady.get(a.id) ?? []).filter((x) => x.stan?.kod === 'po').map((x) => nazwaPrzegladu(x.typ).toLowerCase()),
+    brakEtoll: !a.etollTyp && wymagaEtoll(a) === 'tak' }));
   const n: NieobInfo = {};
   for (const x of nieob) n[x.pracownikId] = { typ: x.typ, status: x.status, od: x.od, do: x.do };
   return { osoby, pojazdy: pojazdyInfo, nieob: n };

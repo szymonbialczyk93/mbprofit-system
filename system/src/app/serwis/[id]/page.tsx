@@ -9,6 +9,8 @@ import { otwarteWizyty, statusWizyty, granicaUsuwaniaWpisu } from '@/lib/serwis'
 import { fmtData, fmtDataCzas, dzisISO } from '@/lib/zgloszenia';
 import { UsterkaDodatki } from '@/components/usterka-dodatki';
 import { FormPrzyjecie, FormWpis } from '../formularze';
+import { przegladyPojazdow } from '@/lib/przeglady';
+import { KOLOR_STANU, nazwaPrzegladu, czynnosciZTekstu } from '@/lib/przeglady-stan';
 import { zmienStan, usunWpis } from '../actions';
 
 export const metadata = { title: 'Serwis — pojazd' };
@@ -26,6 +28,7 @@ export default async function SerwisPojazd(props: PageProps<'/serwis/[id]'>) {
     db.select({ id: usterki.id, opis: usterki.opis, pilne: usterki.pilne, status: usterki.status, utworzono: usterki.utworzono })
       .from(usterki).where(and(eq(usterki.pojazdId, id), inArray(usterki.status, OTWARTE_USTERKI))).orderBy(desc(usterki.utworzono)),
   ]);
+  const przeglady = (await przegladyPojazdow([id])).get(id) ?? [];
   const idsUsterek = otwarte.map((x) => x.id);
   const mojeWpisy = historia.filter((n) => n.serwisId === u.id).map((n) => n.id);
   // tylko zdjęcia otwartych usterek i pliki własnych wpisów (bez polis, dowodów, faktur innych serwisów)
@@ -75,6 +78,22 @@ export default async function SerwisPojazd(props: PageProps<'/serwis/[id]'>) {
         )}
       </section>
 
+      {przeglady.length > 0 && (
+        <section className="karta p-4">
+          <h2 className="mb-2 text-sm font-semibold">Przeglądy okresowe</h2>
+          <ul className="space-y-1 text-sm">
+            {przeglady.map((x) => (
+              <li key={x.typ} className="flex flex-wrap gap-x-3">
+                <span className="w-56 font-medium">{nazwaPrzegladu(x.typ)}</span>
+                <span className="text-zinc-500">{[x.interwalKm && `co ${x.interwalKm.toLocaleString('pl-PL')} km`, x.interwalMies && `co ${x.interwalMies} mies.`].filter(Boolean).join(' / ')}{x.ostatnia && ` · ostatnio ${fmtData(x.ostatnia.data)}${x.ostatnia.km !== null ? ` (${x.ostatnia.km.toLocaleString('pl-PL')} km)` : ''}`}</span>
+                {x.stan && <span className={KOLOR_STANU[x.stan.kod]}>{x.stan.tekst}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-zinc-500">Wykonaną wymianę zaznacz we wpisie poniżej — licznik przeglądu zacznie się od nowa.</p>
+        </section>
+      )}
+
       <section className="karta p-4">
         <h2 className="mb-2 text-sm font-semibold">Otwarte usterki {otwarte.length > 0 && <span className="text-rose-700">({otwarte.length})</span>}</h2>
         <ul className="divide-y divide-zinc-100">
@@ -104,6 +123,7 @@ export default async function SerwisPojazd(props: PageProps<'/serwis/[id]'>) {
                 <div className="flex flex-wrap items-baseline gap-x-3">
                   <b>{fmtData(n.data)}</b>
                   <span className="text-xs text-zinc-500">{nazwaKategorii(n.kategoria)}</span>
+                  {czynnosciZTekstu(n.czynnosci).map((c) => <span key={c} className="rounded bg-emerald-50 px-1 text-xs text-emerald-800">✓ {nazwaPrzegladu(c)}</span>)}
                   {n.przebieg && <span className="text-xs text-zinc-500">{n.przebieg.toLocaleString('pl-PL')} km</span>}
                   {moj ? <span className="text-xs text-marka">Twój wpis{n.kosztNetto && ` · ${zl(n.kosztNetto)} netto`}{n.nrFaktury && ` · FV ${n.nrFaktury}`}</span> : <span className="text-xs text-zinc-400">{n.serwisId ? 'inny serwis' : 'wpis MBPROFIT'}</span>}
                   {moj && n.utworzono.getTime() > doUsuniecia && (

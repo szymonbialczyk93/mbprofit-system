@@ -67,3 +67,21 @@ test('warnings do not become publication errors', () => {
   assert.ok(problemy.length > 0);
   assert.ok(problemy.every((p) => p.poziom === 'ostrzezenie'));
 });
+
+test('driver with an expired licence or medical exam is blocked, soon-expiring is a warning', () => {
+  const kierowca: OsobaInfo = { ...osoba, dokumenty: [{ typ: 'BADANIA_LEK', dataDo: '2026-11-29' }, { typ: 'KWALIFIKACJA', dataDo: '2026-12-05' }] };
+  const { problemy } = waliduj(data, [wiersz()], new Map([[kierowca.id, kierowca]]), pojazdy, {});
+  assert.ok(problemy.some((p) => p.poziom === 'blad' && p.tekst.includes('badania lekarskie')));
+  assert.ok(problemy.some((p) => p.poziom === 'ostrzezenie' && p.tekst.includes('kwalifikacja')));
+  // pomocnik z przeterminowanymi dokumentami — bez błędu (nie prowadzi)
+  const r = waliduj(data, [wiersz({ kierowcaId: null, pomocnicy: [kierowca.id, null, null] })], new Map([[kierowca.id, kierowca]]), pojazdy, {});
+  assert.ok(!r.problemy.some((p) => p.tekst.includes('badania')));
+});
+
+test('overdue service interval and missing e-TOLL are warnings', () => {
+  const a: PojazdInfo = { ...auto, przegladyPo: ['olej silnikowy'], brakEtoll: true };
+  const { problemy } = waliduj(data, [wiersz()], osoby, new Map([[a.id, a]]), {});
+  assert.ok(problemy.some((p) => p.poziom === 'ostrzezenie' && p.tekst.includes('przegląd po terminie')));
+  assert.ok(problemy.some((p) => p.poziom === 'ostrzezenie' && p.tekst.includes('e-TOLL')));
+  assert.ok(!problemy.some((p) => p.poziom === 'blad'));
+});

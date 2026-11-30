@@ -5,7 +5,11 @@ import { getDb } from '@/db';
 import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki, wizytySerwisowe } from '@/db/schema';
 import { TYPY_TERMINOW, KATEGORIE_NAPRAW, STATUSY_POJAZDU, OTWARTE_USTERKI, nazwaTerminu, nazwaKategorii, stanTerminu, statusPojazdu, statusUsterki, zl } from '@/lib/flota';
 import { fmtData, fmtDataCzas, dzisISO } from '@/lib/zgloszenia';
-import { FormDane, FormTermin, FormNaprawa, FormDokument, FormPrzekazanie } from '../formularze';
+import { FormDane, FormTermin, FormNaprawa, FormDokument, FormPrzekazanie, FormPrzeglad } from '../formularze';
+import { wymagajBiura } from '@/lib/auth';
+import { przegladyPojazdow } from '@/lib/przeglady';
+import { TYPY_PRZEGLADOW, KOLOR_STANU, czynnosciZTekstu, nazwaPrzegladu } from '@/lib/przeglady-stan';
+import { problemEtoll, nazwaEtoll } from '@/lib/dokumenty-kierowcow';
 import { listaSerwisow, statusWizyty, OTWARTE_WIZYTY } from '@/lib/serwis';
 import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki, usunUsterke, odbierzZSerwisu } from '../actions';
 import { UsterkaDodatki } from '@/components/usterka-dodatki';
@@ -14,6 +18,7 @@ export const metadata = { title: 'Karta pojazdu' };
 
 export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
   const { id } = await props.params;
+  const u = await wymagajBiura();
   const db = await getDb();
   const [p] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
   if (!p) notFound();
@@ -25,6 +30,9 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
     db.select().from(wizytySerwisowe).where(eq(wizytySerwisowe.pojazdId, id)).orderBy(desc(wizytySerwisowe.przyjeto)),
     listaSerwisow(),
   ]);
+  const przeglady = (await przegladyPojazdow([id])).get(id) ?? [];
+  const etoll = problemEtoll(p);
+  const admin = u.rola === 'admin';
   const wizyta = wizyty.find((w) => OTWARTE_WIZYTY.includes(w.status));
   const aktualny = new Map<string, (typeof terminy)[number]>();
   for (const t of terminy) if (!aktualny.has(t.typ)) aktualny.set(t.typ, t);
@@ -42,6 +50,8 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
         <span className="text-zinc-600">{p.marka} {p.model}</span>
         <span className={`rounded-full px-2 py-0.5 text-xs ${statusPojazdu(p.status).kolor}`}>{statusPojazdu(p.status).nazwa}</span>
         {p.przebieg && <span className="text-sm text-zinc-500">{p.przebieg.toLocaleString('pl-PL')} km{p.przebiegData && ` (${fmtData(p.przebiegData)})`}</span>}
+        {p.etollTyp ? <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700" title={p.etollUwagi}>e-TOLL: {nazwaEtoll(p.etollTyp)}{p.etollNumer && ` · ${p.etollNumer}`}</span>
+          : etoll && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{etoll}</span>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
@@ -75,6 +85,33 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
             <ul className="mt-2 space-y-1 text-xs text-zinc-600">{wizyty.filter((w) => w.status === 'odebrany').map((w) => <li key={w.id}>{fmtDataCzas(w.przyjeto)} → {w.odebrano && fmtDataCzas(w.odebrano)} · <b>{w.serwis}</b>{w.opis && ` · ${w.opis}`}{w.odebral && ` · odebrał(a): ${w.odebral}`}</li>)}</ul>
           </details>
         )}
+      </section>
+
+      <section className="karta p-5">
+        <div className="mb-3 flex items-baseline gap-3">
+          <h3 className="text-sm font-semibold">Przeglądy okresowe</h3>
+          <span className="text-xs text-zinc-500">wymiana należna po czasie albo po kilometrach (co pierwsze), liczone od ostatniej wymiany w historii napraw{!admin && ' · interwały ustawia administrator'}</span>
+        </div>
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-zinc-500"><tr><th className="py-1">Rodzaj</th><th className="py-1">Interwał</th><th className="py-1">Ostatnia wymiana</th><th className="py-1">Następna</th><th className="py-1">Stan</th></tr></thead>
+          <tbody>
+            {TYPY_PRZEGLADOW.map((t) => {
+              const x = przeglady.find((q) => q.typ === t.kod);
+              return (
+                <tr key={t.kod} className="border-t border-zinc-100 align-top">
+                  <td className="py-1.5 pr-2 font-medium">{t.nazwa}</td>
+                  <td className="py-1.5 pr-2 text-zinc-600">{x ? [x.interwalKm && `${x.interwalKm.toLocaleString('pl-PL')} km`, x.interwalMies && `${x.interwalMies} mies.`].filter(Boolean).join(' / ') : <span className="text-zinc-400">nie ustawiono</span>}</td>
+                  <td className="py-1.5 pr-2 text-zinc-600">{x?.ostatnia ? <>{fmtData(x.ostatnia.data)}{x.ostatnia.km !== null && ` · ${x.ostatnia.km.toLocaleString('pl-PL')} km`}{x.ostatnia.zrodlo === 'start' && <span className="text-xs text-zinc-400"> (start)</span>}</> : x ? '—' : ''}</td>
+                  <td className="py-1.5 pr-2 text-zinc-600">{x?.stan && [x.stan.nastepnaData && fmtData(x.stan.nastepnaData), x.stan.nastepneKm !== null && `${x.stan.nastepneKm.toLocaleString('pl-PL')} km`].filter(Boolean).join(' / ')}</td>
+                  <td className={`py-1.5 ${x?.stan ? KOLOR_STANU[x.stan.kod] : ''}`}>{x?.stan?.tekst}
+                    {admin && <details className="mt-1 font-normal text-zinc-700"><summary className="cursor-pointer text-xs text-marka">{x ? 'zmień' : 'ustaw interwał'}</summary><div className="mt-2"><FormPrzeglad pojazdId={p.id} typ={t.kod} p={x} /></div></details>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!p.przebieg && przeglady.some((x) => x.interwalKm) && <p className="mt-2 text-xs text-amber-700">Brak aktualnego przebiegu auta — warunek kilometrów nie jest sprawdzany. Uzupełnij przebieg w danych pojazdu albo we wpisie naprawy.</p>}
       </section>
 
       <div className="grid gap-5 xl:grid-cols-3">
@@ -125,7 +162,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
                 {listaNapraw.map((n) => (
                   <tr key={n.id} className="border-t border-zinc-100 align-top">
                     <td className="whitespace-nowrap py-1.5 pr-2">{fmtData(n.data)}</td>
-                    <td className="py-1.5 pr-2"><span className="text-xs text-zinc-500">{nazwaKategorii(n.kategoria)}</span><div className="whitespace-pre-wrap">{n.zakres}</div>
+                    <td className="py-1.5 pr-2"><span className="text-xs text-zinc-500">{nazwaKategorii(n.kategoria)}</span>{czynnosciZTekstu(n.czynnosci).map((c) => <span key={c} className="ml-1 rounded bg-emerald-50 px-1 text-xs text-emerald-800">✓ {nazwaPrzegladu(c)}</span>)}<div className="whitespace-pre-wrap">{n.zakres}</div>
                       {(n.nrFaktury || plikiNaprawy(n.id).length > 0) && <div className="text-xs text-zinc-500">FV {n.nrFaktury} {plikiNaprawy(n.id).map((f) => <a key={f.id} href={`/api/pliki/${f.id}`} target="_blank" rel="noreferrer" className="ml-1 text-marka underline">📎 {f.nazwa || 'plik'}</a>)}</div>}
                     </td>
                     <td className="py-1.5 pr-2 text-zinc-600">{n.warsztat}{n.serwisId && <span className="block text-xs text-sky-700" title="Wpis dodany przez serwis w jego panelu">wpis serwisu</span>}</td>

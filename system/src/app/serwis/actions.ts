@@ -9,6 +9,7 @@ import { KATEGORIE_NAPRAW, OTWARTE_USTERKI } from '@/lib/flota';
 import { przyjmijDoSerwisu, zmienStanWizyty, OTWARTE_WIZYTY, granicaUsuwaniaWpisu } from '@/lib/serwis';
 import { zapiszPlik } from '@/lib/pliki';
 import { dzisISO } from '@/lib/zgloszenia';
+import { czynnosciZTekstu } from '@/lib/przeglady-stan';
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const kwota = (v: string) => { const n = Number(v.replace(/\s/g, '').replace(',', '.')); return v && Number.isFinite(n) && n >= 0 ? n.toFixed(2) : null; };
@@ -58,6 +59,7 @@ export async function dodajWpis(_: Wynik, fd: FormData): Promise<Wynik> {
   const [n] = await db.insert(naprawy).values({
     pojazdId, data, przebieg, warsztat: u.nazwa, kategoria, zakres: zakres.slice(0, 4000),
     kosztNetto: kwota(s(fd, 'koszt')), nrFaktury: s(fd, 'faktura').slice(0, 60), serwisId: u.id, wizytaId: wizyta?.id ?? null, utworzyl: u.nazwa,
+    czynnosci: czynnosciZTekstu(fd.getAll('czynnosc').map(String).join(',')).join(','),
   }).returning();
   const bledyPlikow: string[] = [];
   for (const plik of pliki) {

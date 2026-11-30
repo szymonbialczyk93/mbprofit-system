@@ -4,13 +4,17 @@ import { getDb } from '@/db';
 import { pracownicy, slownik, brygadyMpo } from '@/db/schema';
 import { statusPozwalaNaLogowanie } from '@/lib/pracownicy';
 import { kierowcyZPowiadomieniami } from '@/lib/push';
+import { aktualneDokumenty } from '@/lib/dokumenty';
+import { stanTerminu } from '@/lib/flota';
+import { TYPY_DOKUMENTOW } from '@/lib/dokumenty-kierowcow';
+import { fmtData } from '@/lib/zgloszenia';
 import { zapiszPozycje, usunPozycje } from './actions';
 import { NowyPracownik, DanePracownika, PinPracownika } from './formularze';
 
 export const metadata = { title: 'Słowniki' };
 
 const ZAKLADKI = [
-  { kod: 'pracownicy', nazwa: 'Pracownicy i PIN-y' }, { kod: 'brygady', nazwa: 'Brygady MPO' }, { kod: 'inne', nazwa: 'Kategorie, sektory, powody…' },
+  { kod: 'pracownicy', nazwa: 'Pracownicy i PIN-y' }, { kod: 'dokumenty', nazwa: 'Dokumenty kierowców' }, { kod: 'brygady', nazwa: 'Brygady MPO' }, { kod: 'inne', nazwa: 'Kategorie, sektory, powody…' },
 ];
 const TYPY: Record<string, string> = { kategoria: 'Kategorie zgłoszeń', powod: 'Powody niezrealizowania', sektor: 'Sektory', typ_deklaracji: 'Typy deklaracji', zrodlo: 'Źródła zgłoszeń', dyspozytor: 'Dyspozytorzy (inicjały)', rodzaj: 'Rodzaje zgłoszeń' };
 
@@ -29,6 +33,7 @@ export default async function Slowniki(props: PageProps<'/slowniki'>) {
         ))}
       </nav>
       {tab === 'pracownicy' && <Pracownicy q={q} push={await kierowcyZPowiadomieniami()} lista={await db.select().from(pracownicy).orderBy(asc(pracownicy.status), asc(pracownicy.nazwisko))} />}
+      {tab === 'dokumenty' && <Dokumenty q={q} wszyscy={sp.wszyscy === 'tak'} lista={await db.select().from(pracownicy).orderBy(asc(pracownicy.nazwisko))} dokumenty={await aktualneDokumenty()} />}
       {tab === 'brygady' && <Brygady lista={await db.select().from(brygadyMpo).orderBy(asc(brygadyMpo.grupa))} />}
       {tab === 'inne' && <Inne lista={await db.select().from(slownik).where(eq(slownik.aktywny, true)).orderBy(asc(slownik.typ), asc(slownik.kolejnosc))} />}
     </div>
@@ -62,7 +67,7 @@ function Pracownicy({ lista, q, push }: { lista: (typeof pracownicy.$inferSelect
             {wynik.map((p) => (
               <tr key={p.id} className={`border-b border-zinc-100 align-top ${p.status !== 'aktywny' ? 'text-zinc-500' : ''}`}>
                 <td className="px-3 py-2 font-mono text-xs">{p.id}</td>
-                <td className="px-3 py-2 font-medium">{p.nazwisko} {p.imie}</td>
+                <td className="px-3 py-2 font-medium"><Link href={`/slowniki/pracownik/${p.id}`} className="hover:text-marka hover:underline" title="Prawo jazdy i terminy dokumentów">{p.nazwisko} {p.imie}</Link></td>
                 <td className="px-3 py-2 text-xs">{[p.firma, p.umowa, p.stanowisko].filter(Boolean).join(' · ')}</td>
                 <td className="px-3 py-2">
                   <DanePracownika p={{ id: p.id, pseudonim: p.pseudonim, telefon: p.telefon, status: p.status }} />
@@ -123,6 +128,47 @@ function Inne({ lista }: { lista: (typeof slownik.$inferSelect)[] }) {
           </form>
         </section>
       ))}
+    </div>
+  );
+}
+
+const GLOWNE_DOKUMENTY = TYPY_DOKUMENTOW.filter((t) => t.blokuje);
+const czyKierowca = (p: { stanowisko: string; rola: string }) => /kierowca/i.test(p.stanowisko) || p.rola === 'kierowca';
+
+function Dokumenty({ lista, dokumenty, q, wszyscy }: { lista: (typeof pracownicy.$inferSelect)[]; dokumenty: Awaited<ReturnType<typeof aktualneDokumenty>>; q: string; wszyscy: boolean }) {
+  const osoby = lista.filter((p) => statusPozwalaNaLogowanie(p.status) && (wszyscy || czyKierowca(p))
+    && (!q || `${p.imie} ${p.nazwisko} ${p.pseudonim} ${p.id}`.toLowerCase().includes(q)));
+  const dok = (id: string, typ: string) => dokumenty.find((d) => d.pracownikId === id && d.typ === typ);
+  const problemy = osoby.filter((p) => GLOWNE_DOKUMENTY.some((t) => ['po', 'wkrotce'].includes(stanTerminu(dok(p.id, t.kod)?.dataDo ?? null).kod))).length;
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-zinc-600">Terminy dokumentów kierowców. Rozpiska <b>blokuje</b> kierowcę (jako prowadzącego auto) z przeterminowanym prawem jazdy, badaniami, kodem 95 lub kartą kierowcy i ostrzega 14 dni wcześniej. Kliknij osobę, aby wpisać numer prawa jazdy i terminy.{problemy > 0 && <b className="text-rose-700"> Do odnowienia lub po terminie: {problemy}.</b>}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Szukaj tab="dokumenty" q={q} placeholder="nazwisko, imię, pseudonim" />
+        <Link href={`/slowniki?tab=dokumenty${wszyscy ? '' : '&wszyscy=tak'}`} className="text-sm text-zinc-500 underline">{wszyscy ? 'tylko kierowcy' : 'wszyscy aktywni pracownicy'}</Link>
+      </div>
+      <div className="karta overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="border-b bg-zinc-50 text-left text-xs text-zinc-500"><tr>
+            <th className="px-3 py-2">Pracownik</th><th className="px-3 py-2">Prawo jazdy</th>
+            {GLOWNE_DOKUMENTY.map((t) => <th key={t.kod} className="px-3 py-2">{t.krotko}</th>)}
+          </tr></thead>
+          <tbody>
+            {osoby.map((p) => (
+              <tr key={p.id} className="border-b border-zinc-100 hover:bg-zinc-50">
+                <td className="px-3 py-2 font-medium"><Link href={`/slowniki/pracownik/${p.id}`} className="text-marka hover:underline">{p.nazwisko} {p.imie}</Link><span className="block text-xs font-normal text-zinc-500">{[p.id, p.pseudonim, p.stanowisko].filter(Boolean).join(' · ')}</span></td>
+                <td className="px-3 py-2 text-xs">{p.nrPrawaJazdy || <span className="text-zinc-400">—</span>}{p.kategoriePj && <span className="block text-zinc-500">kat. {p.kategoriePj}</span>}</td>
+                {GLOWNE_DOKUMENTY.map((t) => {
+                  const d = dok(p.id, t.kod);
+                  const st = stanTerminu(d?.dataDo ?? null);
+                  return <td key={t.kod} className="whitespace-nowrap px-3 py-2">{d ? <>{fmtData(d.dataDo)}<span className={`block text-xs ${st.kolor}`}>{st.tekst}</span></> : <span className="text-zinc-400">—</span>}</td>;
+                })}
+              </tr>
+            ))}
+            {!osoby.length && <tr><td colSpan={2 + GLOWNE_DOKUMENTY.length} className="px-3 py-4 text-zinc-500">Brak osób.</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

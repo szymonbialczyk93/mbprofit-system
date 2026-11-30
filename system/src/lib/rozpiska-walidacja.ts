@@ -1,11 +1,12 @@
 // Walidacja rozpiski — czysta funkcja, używana w edytorze (na żywo) i na serwerze przy publikacji.
+import { nazwaDokumentu } from './dokumenty-kierowcow';
 
 export type Wiersz = {
   klucz: string; sekcja: string; nazwa: string; pojazdId: string | null; kierowcaId: string | null;
   pomocnicy: (string | null)[]; uwagi: string;
 };
-export type OsobaInfo = { id: string; etykieta: string; stanowisko: string };
-export type PojazdInfo = { id: string; nrRej: string; opis: string; status: string; dataBadania: string | null; dataOc: string | null; usterkaPilna?: string };
+export type OsobaInfo = { id: string; etykieta: string; stanowisko: string; dokumenty?: { typ: string; dataDo: string }[] };
+export type PojazdInfo = { id: string; nrRej: string; opis: string; status: string; dataBadania: string | null; dataOc: string | null; usterkaPilna?: string; przegladyPo?: string[]; brakEtoll?: boolean };
 export type NieobInfo = Record<string, { typ: string; status: string; od: string; do: string }>;
 export type Problem = { poziom: 'blad' | 'ostrzezenie'; klucz?: string; tekst: string };
 
@@ -35,6 +36,14 @@ export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, Osob
       if (n.status === 'zatwierdzony' || n.typ === 'L4' || n.typ === 'X') problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${kto}: nieobecny (${n.typ}, ${n.od} – ${n.do})` });
       else problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${kto}: złożył wniosek ${n.typ} na ten dzień (niezatwierdzony)` });
     }
+    // dokumenty kierowcy prowadzącego auto (pomocników nie dotyczy)
+    if (w.kierowcaId && w.pojazdId) {
+      const o = osoby.get(w.kierowcaId);
+      for (const d of o?.dokumenty ?? []) {
+        if (d.dataDo < data) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${o!.etykieta}: ${nazwaDokumentu(d.typ).toLowerCase()} nieważne od ${d.dataDo}` });
+        else if (d.dataDo <= plusDni(data, 14)) problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${o!.etykieta}: ${nazwaDokumentu(d.typ).toLowerCase()} kończy się ${d.dataDo}` });
+      }
+    }
     if (w.kierowcaId && osoby.get(w.kierowcaId)?.stanowisko === 'Ładowacz') {
       problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${osoby.get(w.kierowcaId)!.etykieta} wpisany jako kierowca, a na liście kadrowej jest ładowaczem` });
     }
@@ -44,6 +53,8 @@ export function waliduj(data: string, wiersze: Wiersz[], osoby: Map<string, Osob
       if (p) {
         if (NIEDOSTEPNE_AUTA[p.status]) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${p.nrRej}: auto ${NIEDOSTEPNE_AUTA[p.status]}` });
         if (p.usterkaPilna) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${p.nrRej}: pilna usterka — ${p.usterkaPilna}` });
+        if (p.przegladyPo?.length) problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${p.nrRej}: przegląd po terminie — ${p.przegladyPo.join(', ')}` });
+        if (p.brakEtoll) problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${p.nrRej}: brak przypisanego e-TOLL (DMC > 3,5 t)` });
         if (p.dataBadania && p.dataBadania < data) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${p.nrRej}: badanie techniczne nieważne od ${p.dataBadania}` });
         else if (p.dataBadania && p.dataBadania <= plusDni(data, 7)) problemy.push({ poziom: 'ostrzezenie', klucz: w.klucz, tekst: `${p.nrRej}: badanie techniczne kończy się ${p.dataBadania}` });
         if (p.dataOc && p.dataOc < data) problemy.push({ poziom: 'blad', klucz: w.klucz, tekst: `${p.nrRej}: OC nieważne od ${p.dataOc}` });

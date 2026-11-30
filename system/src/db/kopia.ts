@@ -12,6 +12,7 @@ export const TABELE: Table[] = [
   s.nieobecnosci, s.limityUrlopow,
   s.rozpiski, s.rozpiskaPozycje,
   s.pojazdyTerminy, s.wizytySerwisowe, s.naprawy, s.usterki, s.pojazdyPliki,
+  s.pojazdyPrzeglady, s.pracownicyTerminy,
 ];
 
 export type PlikEksportu = { wersja: 1; utworzono: string; tabele: Record<string, Record<string, unknown>[]> };

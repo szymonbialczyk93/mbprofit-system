@@ -3,11 +3,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki } from '@/db/schema';
+import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki, pojazdyPrzeglady } from '@/db/schema';
 import { wymagajBiura } from '@/lib/auth';
 import { synchronizujPojazd, TYPY_TERMINOW, OTWARTE_USTERKI } from '@/lib/flota';
 import { zapiszPlik } from '@/lib/pliki';
 import { przyjmijDoSerwisu, potwierdzOdbior } from '@/lib/serwis';
+import { TYPY_PRZEGLADOW, czynnosciZTekstu } from '@/lib/przeglady-stan';
+import { TYPY_ETOLL } from '@/lib/dokumenty-kierowcow';
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const data = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -26,6 +28,7 @@ export async function zapiszDanePojazdu(_: Wynik, fd: FormData): Promise<Wynik> 
   await db.update(pojazdy).set({
     nrRej, marka: s(fd, 'marka').toUpperCase(), model: s(fd, 'model'), rodzaj: s(fd, 'rodzaj'), firma: s(fd, 'firma'), status: s(fd, 'status') || 'aktywny',
     zadanie: s(fd, 'zadanie'), rokProdukcji: s(fd, 'rok'), vin: s(fd, 'vin').toUpperCase(), paliwo: s(fd, 'paliwo'), dmc: s(fd, 'dmc'), uwagi: s(fd, 'uwagi'),
+    etollTyp: TYPY_ETOLL.some((t) => t.kod === s(fd, 'etoll_typ')) ? s(fd, 'etoll_typ') : '', etollNumer: s(fd, 'etoll_numer').slice(0, 60), etollUwagi: s(fd, 'etoll_uwagi').slice(0, 300),
     ...(przebieg !== null && przebieg !== stary?.przebieg ? { przebieg, przebiegData: new Date().toISOString().slice(0, 10) } : {}),
   }).where(eq(pojazdy.id, id));
   odswiez(id);
@@ -73,7 +76,7 @@ export async function dodajNaprawe(_: Wynik, fd: FormData): Promise<Wynik> {
   const przebieg = liczba(s(fd, 'przebieg'));
   const [n] = await db.insert(naprawy).values({
     pojazdId, data: dataN, przebieg, warsztat: s(fd, 'warsztat'), kategoria: s(fd, 'kategoria') || 'naprawa', zakres: s(fd, 'zakres'),
-    kosztNetto: kwota(s(fd, 'koszt')), nrFaktury: s(fd, 'faktura'), utworzyl: u.nazwa,
+    kosztNetto: kwota(s(fd, 'koszt')), nrFaktury: s(fd, 'faktura'), czynnosci: czynnosciZTekstu(fd.getAll('czynnosc').map(String).join(',')).join(','), utworzyl: u.nazwa,
   }).returning();
   const plik = fd.get('plik');
   if (plik instanceof File && plik.size > 0) {
@@ -160,4 +163,26 @@ export async function odbierzZSerwisu(fd: FormData) {
   const u = await wymagajBiura();
   const pojazdId = await potwierdzOdbior(Number(s(fd, 'wizyta')), u.nazwa);
   if (pojazdId) { odswiez(pojazdId); revalidatePath('/serwis'); }
+}
+
+/** Plan przeglądów okresowych — interwały i punkt startowy ustawia tylko administrator */
+export async function zapiszPrzeglad(_: Wynik, fd: FormData): Promise<Wynik> {
+  const u = await wymagajBiura(true);
+  const pojazdId = s(fd, 'pojazd'), typ = s(fd, 'typ');
+  if (!TYPY_PRZEGLADOW.some((t) => t.kod === typ)) return { blad: 'Nieznany rodzaj przeglądu.' };
+  const interwalKm = liczba(s(fd, 'interwal_km')), interwalMies = liczba(s(fd, 'interwal_mies'));
+  const bazaData = data(s(fd, 'baza_data')), bazaKm = liczba(s(fd, 'baza_km'));
+  if (interwalMies !== null && (interwalMies < 1 || interwalMies > 120)) return { blad: 'Interwał czasu: 1–120 miesięcy.' };
+  if (interwalKm !== null && (interwalKm < 500 || interwalKm > 1_000_000)) return { blad: 'Interwał przebiegu: 500–1 000 000 km.' };
+  const db = await getDb();
+  if (!interwalKm && !interwalMies) {
+    await db.delete(pojazdyPrzeglady).where(and(eq(pojazdyPrzeglady.pojazdId, pojazdId), eq(pojazdyPrzeglady.typ, typ)));
+    odswiez(pojazdId);
+    return { ok: 'Usunięto interwał.' };
+  }
+  const wartosci = { interwalKm, interwalMies, bazaData, bazaKm, zmienil: u.nazwa, zmieniono: new Date() };
+  await db.insert(pojazdyPrzeglady).values({ pojazdId, typ, ...wartosci })
+    .onConflictDoUpdate({ target: [pojazdyPrzeglady.pojazdId, pojazdyPrzeglady.typ], set: wartosci });
+  odswiez(pojazdId); revalidatePath('/serwis', 'layout');
+  return { ok: 'Zapisano.' };
 }

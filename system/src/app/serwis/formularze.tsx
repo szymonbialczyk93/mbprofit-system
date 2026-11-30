@@ -2,6 +2,7 @@
 import { startTransition, useActionState } from 'react';
 import { przyjmij, dodajWpis, type Wynik } from './actions';
 import { pomniejsz } from '@/components/kierowca-klient';
+import { CzynnosciPrzegladow } from '@/components/czynnosci-przegladow';
 
 const Komunikat = ({ w }: { w: Wynik }) =>
   w.blad ? <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{w.blad}</p>
@@ -47,6 +48,7 @@ export function FormWpis({ pojazdId, kategorie, usterki, dzis }: { pojazdId: str
       <div className="sm:col-span-2"><label className="etykieta" htmlFor="w-koszt">Koszt netto (zł)</label><input id="w-koszt" name="koszt" className="pole" inputMode="decimal" placeholder="np. 1250,00" /></div>
       <div className="sm:col-span-2"><label className="etykieta" htmlFor="w-fv">Nr faktury (opcjonalnie)</label><input id="w-fv" name="faktura" className="pole" /></div>
       <div className="sm:col-span-2"><label className="etykieta" htmlFor="w-pliki">Zdjęcia / PDF (do 5)</label><input id="w-pliki" name="pliki" type="file" multiple accept="image/*,.pdf" className="pole py-1.5" /></div>
+      <CzynnosciPrzegladow />
       {usterki.length > 0 && (
         <fieldset className="text-sm sm:col-span-6"><legend className="etykieta">Te prace usuwają usterki:</legend>
           {usterki.map((u) => <label key={u.id} className="mr-4 inline-flex items-center gap-1.5"><input type="checkbox" name="usterka" value={u.id} /> {u.opis}</label>)}

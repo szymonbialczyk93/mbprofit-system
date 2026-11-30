@@ -1,12 +1,14 @@
 'use client';
 import { useActionState } from 'react';
-import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, przekazDoSerwisu, type Wynik } from './actions';
+import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, przekazDoSerwisu, zapiszPrzeglad, type Wynik } from './actions';
+import { CzynnosciPrzegladow } from '@/components/czynnosci-przegladow';
+import { TYPY_ETOLL } from '@/lib/dokumenty-kierowcow';
 
 const Komunikat = ({ w }: { w: Wynik }) =>
   w.blad ? <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{w.blad}</p>
     : w.ok ? <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{w.ok}</p> : null;
 
-type Pojazd = { id: string; nrRej: string; marka: string; model: string; rodzaj: string; firma: string; status: string; zadanie: string; rokProdukcji: string; vin: string; paliwo: string; dmc: string; uwagi: string; przebieg: number | null };
+type Pojazd = { id: string; nrRej: string; marka: string; model: string; rodzaj: string; firma: string; status: string; zadanie: string; rokProdukcji: string; vin: string; paliwo: string; dmc: string; uwagi: string; przebieg: number | null; etollTyp: string; etollNumer: string; etollUwagi: string };
 
 export function FormDane({ p, statusy }: { p: Pojazd; statusy: { kod: string; nazwa: string }[] }) {
   const [w, akcja, trwa] = useActionState<Wynik, FormData>(zapiszDanePojazdu, {});
@@ -22,6 +24,8 @@ export function FormDane({ p, statusy }: { p: Pojazd; statusy: { kod: string; na
       {Pole('rodzaj', 'Rodzaj', p.rodzaj)}{Pole('firma', 'Firma (właściciel)', p.firma)}{Pole('rok', 'Rok produkcji', p.rokProdukcji)}{Pole('paliwo', 'Paliwo', p.paliwo)}
       {Pole('vin', 'VIN', p.vin, 'sm:col-span-2')}{Pole('dmc', 'DMC [kg]', p.dmc)}{Pole('przebieg', 'Przebieg [km]', p.przebieg)}
       {Pole('zadanie', 'Przeznaczenie / zadanie', p.zadanie, 'sm:col-span-2')}{Pole('uwagi', 'Uwagi', p.uwagi, 'sm:col-span-2')}
+      <div><label className="etykieta" htmlFor="d-etoll">e-TOLL</label><select id="d-etoll" name="etoll_typ" defaultValue={p.etollTyp} className="pole"><option value="">— nie przypisano —</option>{TYPY_ETOLL.map((t) => <option key={t.kod} value={t.kod}>{t.nazwa}</option>)}</select></div>
+      {Pole('etoll_numer', 'e-TOLL: nr urządzenia OBU / identyfikator', p.etollNumer)}{Pole('etoll_uwagi', 'e-TOLL: uwagi (konto, operator ZSL)', p.etollUwagi, 'sm:col-span-2')}
       <div className="flex items-center gap-3 sm:col-span-4"><button className="przycisk" disabled={trwa}>Zapisz dane</button><Komunikat w={w} /></div>
     </form>
   );
@@ -58,6 +62,7 @@ export function FormNaprawa({ pojazdId, kategorie, usterki, dzis }: { pojazdId: 
       <input name="koszt" className="pole" placeholder="koszt netto zł" inputMode="decimal" aria-label="Koszt netto" />
       <input name="faktura" className="pole sm:col-span-2" placeholder="nr faktury" aria-label="Nr faktury" />
       <input name="plik" type="file" accept=".pdf,image/*" className="pole sm:col-span-3 py-1.5" aria-label="Faktura (PDF lub zdjęcie)" />
+      <CzynnosciPrzegladow />
       {usterki.length > 0 && (
         <fieldset className="sm:col-span-6 text-sm"><legend className="etykieta">Ta naprawa usuwa usterki:</legend>
           {usterki.map((u) => <label key={u.id} className="mr-4 inline-flex items-center gap-1.5"><input type="checkbox" name="usterka" value={u.id} /> {u.opis}</label>)}
@@ -95,6 +100,21 @@ export function FormPrzekazanie({ pojazdId, serwisy }: { pojazdId: string; serwi
       <div className="min-w-48 flex-1"><label className="etykieta" htmlFor="p-opis">Powód / zakres</label><input id="p-opis" name="opis" className="pole" placeholder="np. przegląd okresowy" /></div>
       <button className="przycisk-jasny" disabled={trwa}>Przekaż do serwisu</button>
       <Komunikat w={w} />
+    </form>
+  );
+}
+
+/** Interwał przeglądu (administrator): km i/lub miesiące + ostatnia wymiana sprzed systemu */
+export function FormPrzeglad({ pojazdId, typ, p }: { pojazdId: string; typ: string; p?: { interwalKm: number | null; interwalMies: number | null; bazaData: string | null; bazaKm: number | null } }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(zapiszPrzeglad, {});
+  return (
+    <form action={akcja} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="pojazd" value={pojazdId} /><input type="hidden" name="typ" value={typ} />
+      <label className="text-xs text-zinc-500">co km<input name="interwal_km" defaultValue={p?.interwalKm ?? ''} className="pole w-28 py-1" inputMode="numeric" placeholder="30000" /></label>
+      <label className="text-xs text-zinc-500">co mies.<input name="interwal_mies" defaultValue={p?.interwalMies ?? ''} className="pole w-20 py-1" inputMode="numeric" placeholder="12" /></label>
+      <label className="text-xs text-zinc-500" title="Ostatnia wymiana sprzed wprowadzenia systemu — punkt startowy, jeśli nie ma jej w historii napraw">ostatnia wymiana (start)<span className="flex gap-1"><input name="baza_data" type="date" defaultValue={p?.bazaData ?? ''} className="pole w-36 py-1" /><input name="baza_km" defaultValue={p?.bazaKm ?? ''} className="pole w-28 py-1" inputMode="numeric" placeholder="przy km" /></span></label>
+      <button className="przycisk-jasny px-2 py-1 text-xs" disabled={trwa}>Zapisz</button>
+      {(w.ok || w.blad) && <span className={`text-xs ${w.blad ? 'text-rose-600' : 'text-emerald-700'}`}>{w.blad ?? w.ok}</span>}
     </form>
   );
 }

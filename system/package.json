@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/pracownicy.test.ts src/lib/rozpiska-walidacja.test.ts",
+    "test": "tsx --test src/lib/pracownicy.test.ts src/lib/rozpiska-walidacja.test.ts src/lib/przeglady-stan.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx scripts/setup.ts",
     "db:eksport": "tsx scripts/przenies-dane.ts eksport",
