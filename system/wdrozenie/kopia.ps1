@@ -18,6 +18,9 @@ try {
     if (-not ($cfg['DATABASE_URL'] -like 'postgres*')) { throw 'DATABASE_URL w .env.production.local nie wskazuje PostgreSQL.' }
     New-Item -ItemType Directory -Force -Path $cel | Out-Null
 
+    Write-Krok 'Baza: kontrola uslugi'
+    Confirm-PostgreSql
+
     Write-Krok 'Baza: pg_dump'
     Invoke-Program (Join-Path (Get-PgBin) 'pg_dump.exe') @('--format=custom', "--file=$cel\baza.dump", $cfg['DATABASE_URL']) 'pg_dump'
     Write-Ok ("baza.dump {0:N1} MB" -f ((Get-Item "$cel\baza.dump").Length / 1MB))

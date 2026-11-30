@@ -23,7 +23,7 @@ Write-Krok '1/9 Sprawdzenie narzedzi'
 $node = Get-Node; $npm = Get-Npm; $git = Get-Git; $pgBin = Get-PgBin; $pgUsluga = Get-PgUsluga
 $wersjaNode = (& $node --version).TrimStart('v')
 if ([int]($wersjaNode.Split('.')[0]) -lt 22) { throw "Node.js $wersjaNode jest za stary - potrzebny 22 lub nowszy (zalecany 24 LTS)." }
-if ($pgUsluga.Status -ne 'Running') { Start-Service $pgUsluga.Name }
+Confirm-PostgreSql
 Write-Ok "Node $wersjaNode, $(& $git --version), PostgreSQL: $pgBin ($($pgUsluga.Name))"
 if ($Import -and -not (Test-Path $Import)) { throw "Nie ma pliku importu: $Import" }
 
@@ -72,7 +72,7 @@ if (Test-Path $envPlik) {
         Invoke-Sql "alter system set listen_addresses = 'localhost'"
     } finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
     Restart-Service $pgUsluga.Name
-    Start-Sleep -Seconds 3
+    Confirm-PostgreSql
     Write-Ok 'PostgreSQL nasluchuje tylko na localhost'
 
     @(
@@ -225,6 +225,7 @@ Register-ScheduledTask -TaskName 'MBPROFIT przypomnienia' -Force -Principal $sys
     -Trigger (New-ScheduledTaskTrigger -Daily -At '06:00') `
     -Action (New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$app\wdrozenie\przypomnienia.ps1`" -Root `"$Root`"") | Out-Null
 Write-Ok 'zadania "MBPROFIT kopia" i "MBPROFIT przypomnienia"'
+Register-Kontrola $Root $app
 
 Write-Host "`nGOTOWE. Otworz https://$Domena (rekord DNS A musi wskazywac adres tego serwera)." -ForegroundColor Green
 Write-Host 'Teraz wykonaj pierwsza kopie i sprawdz ja:  Start-ScheduledTask "MBPROFIT kopia"' -ForegroundColor Green

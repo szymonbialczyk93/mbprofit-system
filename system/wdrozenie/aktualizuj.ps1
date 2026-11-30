@@ -23,7 +23,9 @@ function Build-Aplikacja {
     } finally { Pop-Location }
 }
 
-Write-Krok '1/5 Sprawdzenie kodu na serwerze'
+Write-Krok '1/5 Sprawdzenie bazy i kodu na serwerze'
+Confirm-PostgreSql
+Register-Kontrola $Root $app
 $zmiany = Invoke-Git status --porcelain --untracked-files=no
 if ($zmiany) { throw "Na serwerze sa reczne zmiany w kodzie - nie aktualizuje:`n$zmiany" }
 $stary = (Invoke-Git rev-parse HEAD).Trim()
@@ -37,19 +39,23 @@ Write-Krok '2/5 Kopia przed aktualizacja'
 if ($LASTEXITCODE -ne 0) { throw 'Kopia nieudana - aktualizacja przerwana (nic nie zmieniono).' }
 
 Write-Krok '3/5 Pobranie kodu i budowa'
+$prace = Join-Path $Root 'aktualizacja-trwa.txt'   # wstrzymuje zadanie "MBPROFIT kontrola" na czas budowy
+Set-Content $prace "$(Get-Date -Format s) aktualizacja"
 Invoke-Program $git @('-c', 'safe.directory=*', '-C', $repo, 'merge', '--ff-only', '--quiet', $nowy) 'git merge'
 Stop-Service MBPROFIT
 if (-not (Build-Aplikacja)) {
     Write-Uwaga "Budowa nieudana - wracam do poprzedniej wersji $stary"
     Invoke-Program $git @('-c', 'safe.directory=*', '-C', $repo, 'reset', '--hard', '--quiet', $stary) 'git reset'
-    if (-not (Build-Aplikacja)) { throw 'Nie udalo sie zbudowac takze poprzedniej wersji. Sprawdz komunikaty powyzej.' }
+    if (-not (Build-Aplikacja)) { Remove-Item $prace -ErrorAction SilentlyContinue; throw 'Nie udalo sie zbudowac takze poprzedniej wersji. Sprawdz komunikaty powyzej.' }
     Set-UprawnieniaAplikacji $Root
     Start-Service MBPROFIT
+    Remove-Item $prace -ErrorAction SilentlyContinue
     throw 'Aktualizacja nieudana - przywrocono poprzednia wersje i uruchomiono aplikacje.'
 }
 
 Add-KluczePush (Join-Path $app '.env.production.local') $app
 Write-Krok '4/5 Uruchomienie (migracje bazy wykonuja sie same przy starcie)'
+Remove-Item $prace -ErrorAction SilentlyContinue
 Set-UprawnieniaAplikacji $Root
 Start-Service MBPROFIT
 

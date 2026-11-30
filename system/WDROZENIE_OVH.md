@@ -185,7 +185,18 @@ Skrypt najpierw robi kopię, potem pobiera kod, buduje go i uruchamia aplikację
 
 Nie zmieniaj ręcznie plików kodu na serwerze. Skrypt wykryje takie zmiany i odmówi aktualizacji.
 
+**Pierwsza aktualizacja serwera zainstalowanego wersją sprzed 01.12.2026** (commit `bde8b73` lub starszy): uruchom skrypt **dwa razy**. Pierwsze uruchomienie wykonuje jeszcze starą wersję skryptu: pobiera i buduje nowy kod. Drugie, z przełącznikiem `-Wymus`, wykonuje już nowy skrypt: dopisuje klucze powiadomień push, ustawia automatyczny start PostgreSQL i zakłada zadanie kontrolne.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\MBPROFIT\app\system\wdrozenie\aktualizuj.ps1 -Wymus
+```
+
 **Windows Update:** restarty są bezpieczne, bo PostgreSQL po nagłym zatrzymaniu sam odtwarza spójny stan, a usługi startują automatycznie. Mimo to ustaw okno restartów na noc, poza godziną 02:00.
+
+**Zabezpieczenie bazy** (od 01.12.2026; wcześniej zatrzymana usługa PostgreSQL powodowała błąd 500 na stronach korzystających z danych):
+
+- `instaluj.ps1`, `aktualizuj.ps1` i nocna `kopia.ps1` sprawdzają, czy PostgreSQL działa. Ustawiają jego automatyczny start, a po awarii Windows sam uruchamia usługę ponownie (3 próby co minutę).
+- Zadanie **MBPROFIT kontrola** co 5 minut uruchamia PostgreSQL, aplikację i Caddy, jeśli stoją. Nie przeszkadza w trakcie aktualizacji. Wpisy pojawiają się w `C:\MBPROFIT\logs\kontrola.log` tylko wtedy, gdy zadanie coś naprawiało. Jeśli przybywa ich często, sprawdź przyczynę w logu PostgreSQL (`C:\Program Files\PostgreSQL\<wersja>\data\log`).
 
 ## 8. Odtwarzanie po awarii
 

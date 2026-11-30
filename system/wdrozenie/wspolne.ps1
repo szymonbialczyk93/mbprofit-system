@@ -112,3 +112,43 @@ function Add-KluczePush([string]$envPlik, [string]$app) {
     )
     Write-Ok 'dopisano klucze powiadomien push do .env.production.local'
 }
+
+# Czy baza przyjmuje polaczenia na porcie 5432 (szybki test TCP)
+function Test-PortBazy([int]$port = 5432) {
+    $c = New-Object Net.Sockets.TcpClient
+    try { return $c.ConnectAsync('127.0.0.1', $port).Wait(2000) -and $c.Connected } catch { return $false } finally { $c.Dispose() }
+}
+
+# PostgreSQL ma startowac z Windows i wstawac po awarii; jesli nie dziala - uruchom i poczekaj na port.
+# Bez bazy kazda strona korzystajaca z danych zwraca blad 500 (tak bylo 01.12.2026: usluga zatrzymana).
+function Confirm-PostgreSql {
+    $u = Get-PgUsluga
+    $svc = Get-CimInstance Win32_Service -Filter "Name='$($u.Name)'"
+    if ($svc.StartMode -ne 'Auto') {
+        Set-Service $u.Name -StartupType Automatic
+        Write-Ok "PostgreSQL: ustawiono automatyczny start ($($u.Name))"
+    }
+    # po awarii Windows sam ponawia start uslugi (3 proby co minute, licznik zerowany po dobie)
+    & sc.exe failure $u.Name reset= 86400 actions= restart/60000/restart/60000/restart/60000 | Out-Null
+    if ((Get-Service $u.Name).Status -ne 'Running') {
+        Write-Uwaga "PostgreSQL byl zatrzymany - uruchamiam $($u.Name)"
+        Start-Service $u.Name
+    }
+    for ($i = 0; $i -lt 15 -and -not (Test-PortBazy); $i++) { Start-Sleep -Seconds 2 }
+    if (-not (Test-PortBazy)) {
+        throw "PostgreSQL nie przyjmuje polaczen na porcie 5432. Sprawdz log: $(Split-Path (Get-PgBin))\data\log oraz Podglad zdarzen (Aplikacja)."
+    }
+    Write-Ok 'PostgreSQL dziala (port 5432)'
+}
+
+# Zadanie "MBPROFIT kontrola" co 5 minut: uruchamia baze i aplikacje, jesli stoja
+function Register-Kontrola([string]$Root, [string]$app) {
+    $ps = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+    $wyzw = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5)
+    Register-ScheduledTask -TaskName 'MBPROFIT kontrola' -Force `
+        -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) `
+        -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 4)) `
+        -Trigger $wyzw `
+        -Action (New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$app\wdrozenie\kontrola.ps1`" -Root `"$Root`"") | Out-Null
+    Write-Ok 'zadanie "MBPROFIT kontrola" (co 5 minut uruchamia baze i aplikacje, jesli stoja)'
+}
