@@ -79,6 +79,23 @@ export const sesje = pgTable('sesje', {
   wygasa: timestamp('wygasa', { withTimezone: true }).notNull(),
 });
 
+/**
+ * Powiadomienia push w telefonach kierowców. Subskrypcja należy do sesji logowania:
+ * wylogowanie, zmiana PIN-u albo wygaśnięcie sesji kończy powiadomienia na tym telefonie.
+ * Celowo poza eksportem JSON (jak sesje) — po przeniesieniu na inny adres kierowcy włączają je od nowa.
+ */
+export const pushSubskrypcje = pgTable('push_subskrypcje', {
+  id: serial('id').primaryKey(),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  pracownikId: text('pracownik_id').notNull().references(() => pracownicy.id, { onDelete: 'cascade' }),
+  sesjaHash: text('sesja_hash').notNull().references(() => sesje.tokenHash, { onDelete: 'cascade' }),
+  urzadzenie: text('urzadzenie').notNull().default(''), // np. „Android · Chrome” — do podglądu w biurze
+  utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
+  ostatnioWyslano: timestamp('ostatnio_wyslano', { withTimezone: true }),
+}, (t) => [uniqueIndex('push_endpoint_idx').on(t.endpoint), index('push_pracownik_idx').on(t.pracownikId)]);
+
 // ─────────── Zgłoszenia ───────────
 
 export const zgloszenia = pgTable('zgloszenia', {

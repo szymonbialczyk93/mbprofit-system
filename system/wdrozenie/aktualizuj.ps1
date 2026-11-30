@@ -48,6 +48,7 @@ if (-not (Build-Aplikacja)) {
     throw 'Aktualizacja nieudana - przywrocono poprzednia wersje i uruchomiono aplikacje.'
 }
 
+Add-KluczePush (Join-Path $app '.env.production.local') $app
 Write-Krok '4/5 Uruchomienie (migracje bazy wykonuja sie same przy starcie)'
 Set-UprawnieniaAplikacji $Root
 Start-Service MBPROFIT

@@ -8,6 +8,7 @@ import { fmtData, fmtDataCzas, dzisISO } from '@/lib/zgloszenia';
 import { nrZgloszenia, STATUSY } from '@/lib/kategorie';
 import { StatusZnacznik } from '@/components/status';
 import { OdbiorcaPola } from '@/components/odbiorca';
+import { kierowcyZPowiadomieniami } from '@/lib/push';
 import { przypisz, zmienStatus, zapiszOdpowiedz, dodajKomentarz } from '../actions';
 
 export const metadata = { title: 'Zgłoszenie' };
@@ -21,11 +22,12 @@ export default async function Zgloszenie(props: PageProps<'/zgloszenia/[id]'>) {
   const db = await getDb();
   const [z] = await db.select().from(zgloszenia).where(eq(zgloszenia.id, Number(id) || 0));
   if (!z) notFound();
-  const [slowniki, kierowcy, brygady, historia, fotki, kierowca] = await Promise.all([
+  const [slowniki, kierowcy, brygady, historia, fotki, kierowca, zPush] = await Promise.all([
     pobierzSlowniki(), pobierzKierowcow(), pobierzBrygadyMpo(),
     db.select().from(zdarzenia).where(eq(zdarzenia.zgloszenieId, z.id)).orderBy(asc(zdarzenia.kiedy)),
     db.select().from(zdjecia).where(eq(zdjecia.zgloszenieId, z.id)).orderBy(asc(zdjecia.kiedy)),
     z.kierowcaId ? db.select().from(pracownicy).where(eq(pracownicy.id, z.kierowcaId)).then((r) => r[0]) : null,
+    kierowcyZPowiadomieniami(),
   ]);
   const adres = `${z.ulica} ${z.numer}`.trim();
   const mapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${adres}, ${z.miejscowosc || 'Kraków'}`)}`;
@@ -102,7 +104,8 @@ export default async function Zgloszenie(props: PageProps<'/zgloszenia/[id]'>) {
             <h2 className="text-sm font-semibold">Odbiorca</h2>
             <p className="text-sm">
               {z.odbiorcaTyp === 'mpo' ? <>Brygada MPO <b>{z.odbiorcaKod}</b></>
-                : kierowca ? <>Kierowca <b>{kierowca.nazwisko} {kierowca.imie}</b>{!kierowca.pinHash && <span className="block text-xs text-amber-700">Ten kierowca nie ma PIN-u — nie zobaczy zgłoszenia w telefonie.</span>}</>
+                : kierowca ? <>Kierowca <b>{kierowca.nazwisko} {kierowca.imie}</b>{!kierowca.pinHash ? <span className="block text-xs text-amber-700">Ten kierowca nie ma PIN-u — nie zobaczy zgłoszenia w telefonie.</span>
+                  : <span className="block text-xs text-zinc-500">{zPush.has(kierowca.id) ? '🔔 dostaje powiadomienie push na telefon' : 'bez powiadomień push — zobaczy zgłoszenie na liście w aplikacji'}</span>}</>
                 : z.odbiorcaTyp === 'inny' ? <b>{z.odbiorcaKod}</b> : <span className="text-zinc-500">nieprzypisane</span>}
             </p>
             <form action={przypisz} className="space-y-3 border-t border-zinc-100 pt-3">

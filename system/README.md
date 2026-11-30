@@ -41,6 +41,7 @@ Na serwerze działa zwykły PostgreSQL, więc te ograniczenia dotyczą tylko kom
 |---|---|
 | Dyspozytor | **Zgłoszenia → Nowe**: adres (podpowiedzi ulic z historii), opis, sektor, typ deklaracji. Kategoria uzupełnia się sama z opisu. Odbiorca: **nasz kierowca** (zgłoszenie pojawia się w jego telefonie; nieobecni dziś są oznaczeni), **brygada MPO** (tylko rejestracja, np. `32BR`) albo **inny** (BOK, dział MPO). |
 | Kierowca | Loguje się na telefonie: wpisuje kilka liter nazwiska, imienia lub ksywki (polskie znaki niewymagane), wybiera siebie z podpowiedzi i podaje PIN. Telefon pamięta logowanie przez **30 dni od ostatniego użycia**, więc kierowca używający aplikacji nie loguje się ponownie. Widzi swoje otwarte zgłoszenia (lista odświeża się co minutę), może nawigować do adresu, oznaczyć **Zrobione** albo **Nie da się** (z powodem), dodać zdjęcie i komentarz. |
+| Kierowca: powiadomienia | **🔔 Włącz powiadomienia** na ekranie głównym: telefon dostaje powiadomienie push (Web Push, bez opłat i zewnętrznego dostawcy) o zgłoszeniu przypisanym lub przepisanym na kierowcę, także przy zamkniętej aplikacji; stuknięcie otwiera zgłoszenie. Android: Chrome lub inna przeglądarka; **iPhone: iOS 16.4+ i aplikacja dodana do ekranu początkowego** (instrukcja wyświetla się sama). Działa tylko przez HTTPS (lub localhost). Powiadomienia są przypięte do sesji logowania: wylogowanie, zmiana PIN-u lub status „zwolniony” je wyłącza. Biuro widzi 🔔 przy pracowniku (Słowniki) i w zgłoszeniu. |
 | Biuro | Widoki: otwarte, **zaległe** (po terminie), nieprzypisane. Historia zmian, zdjęcia, odpowiedź zwrotna do zgłaszającego, zamknięcie zgłoszenia. **⬇ Eksport do Excela**: plik CSV (średnik, UTF-8 z BOM) z bieżącymi filtrami listy, maks. 50 000 wierszy. |
 | Zarząd | **Statystyki**: liczba zgłoszeń, % realizacji, czas realizacji, podział na miesiące, kategorie, sektory, brygady MPO, adresy powtarzające się. |
 
@@ -123,6 +124,7 @@ Skrypty (`db:import`, `db:eksport`, `db:setup`, `konto`) same wczytują `.env.pr
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | wysyłka maili, np. Microsoft 365: `smtp.office365.com`, port `587` |
 | `FLOTA_EMAIL` | odbiorcy przypomnień floty (kilka po przecinku) |
 | `CRON_SECRET` | losowy klucz (min. 16 znaków) wymagany do wywołania przypomnień |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | klucze powiadomień push; na serwerze dopisuje je `instaluj.ps1`/`aktualizuj.ps1`, lokalnie powstają same w `.data/vapid.json`. **Nie zmieniaj** — nowe klucze wyłączają powiadomienia na wszystkich telefonach |
 
 ## Struktura
 
@@ -156,7 +158,7 @@ uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią za
 
 ## Znane braki
 
-- Brak powiadomień push i SMS dla kierowców: lista w telefonie odświeża się co minutę.
+- Brak SMS-ów: kierowcy bez włączonych powiadomień push widzą nowe zgłoszenia na liście (odświeża się co minutę). Powiadomienia push nie mają gwarancji dostarczenia (tryb oszczędzania baterii, wyciszenie).
 - Przypomnienia e-mail czekają na konfigurację poczty na serwerze.
 - Kody brygad wewnętrznych odłożone: rejony w rozpisce są zwykłym tekstem.
 

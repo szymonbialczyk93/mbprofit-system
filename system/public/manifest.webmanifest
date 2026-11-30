@@ -1,10 +1,17 @@
 {
   "name": "MBPROFIT — kierowca",
   "short_name": "MBPROFIT",
+  "id": "/kierowca",
   "start_url": "/kierowca",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f6f7f6",
   "theme_color": "#0f5e4b",
   "lang": "pl",
-  "icons": [{ "src": "/ikona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [
+    { "src": "/ikona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ikona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

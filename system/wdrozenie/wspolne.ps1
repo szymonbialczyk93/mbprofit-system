@@ -94,3 +94,21 @@ function Set-UprawnieniaAplikacji([string]$Root) {
         Invoke-Program icacls.exe @((Join-Path $Root $k), '/grant', "${ls}:(OI)(CI)M", '/q') 'Uprawnienia'
     }
 }
+
+# Klucze powiadomien push (VAPID) - dopisywane do .env.production.local, jesli ich brakuje.
+# Zmiana kluczy wylacza powiadomienia na wszystkich telefonach (kierowcy musza je wlaczyc ponownie), dlatego nigdy ich nie nadpisujemy.
+function Add-KluczePush([string]$envPlik, [string]$app) {
+    if ((Read-EnvFile $envPlik)['VAPID_PRIVATE_KEY']) { Write-Ok 'klucze powiadomien push juz sa'; return }
+    Push-Location $app
+    try { $json = & (Get-Node) --input-type=module -e "import { generateVAPIDKeys } from 'web-push'; console.log(JSON.stringify(generateVAPIDKeys()))" }
+    finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0 -or -not $json) { throw 'Nie udalo sie wygenerowac kluczy powiadomien push.' }
+    $k = $json | ConvertFrom-Json
+    Add-Content -Path $envPlik -Encoding ASCII -Value @(
+        '',
+        '# Powiadomienia push dla kierowcow (nie zmieniaj - nowe klucze wylacza powiadomienia na wszystkich telefonach)',
+        "VAPID_PUBLIC_KEY=$($k.publicKey)",
+        "VAPID_PRIVATE_KEY=$($k.privateKey)"
+    )
+    Write-Ok 'dopisano klucze powiadomien push do .env.production.local'
+}

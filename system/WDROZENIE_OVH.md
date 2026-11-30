@@ -109,6 +109,7 @@ Co skrypt ustawia (dla wiedzy, bez potrzeby powtarzania ręcznie):
 - Usługi **MBPROFIT** i **MBPROFIT HTTPS**: WinSW i Caddy pobrane z oficjalnych stron, certyfikat HTTPS uzyskiwany i odnawiany automatycznie.
 - Zapora Windows przepuszcza tylko porty 80 i 443. Porty 3000 (aplikacja) i 5432 (baza) zostają zamknięte.
 - Harmonogram zadań: **MBPROFIT kopia** o 02:00 i **MBPROFIT przypomnienia** o 06:00.
+- Klucze powiadomień push dla kierowców (`VAPID_…` w `.env.production.local`). Nie zmieniaj ich: nowe klucze wyłączają powiadomienia na wszystkich telefonach. Plik konfiguracji jest w każdej nocnej kopii.
 
 Jeśli skrypt zgłosi, że porty 80/443 zajmuje inny program (np. IIS), nie wyłączaj go w ciemno. Najpierw ustal, co na nim działa. Sposoby na zachowanie HTTPS w takiej sytuacji i polecenia diagnostyczne są w [WDROZENIE_PORTY_80_443.md](WDROZENIE_PORTY_80_443.md). **Na obecnym serwerze produkcyjnym porty są zajęte, więc najpierw przejdź przez ten plik.**
 
@@ -119,7 +120,8 @@ Na komputerze i na telefonie przez internet komórkowy otwórz `https://system.m
 - logowanie kontem `admin` (nowym hasłem) i PIN-em kierowcy;
 - stare zgłoszenia, rozpiski, urlopy, flotę oraz zdjęcie starej usterki;
 - dodanie próbnego zgłoszenia ze zdjęciem i dokumentu pojazdu, a potem ich usunięcie;
-- zgłoszenie usterki z telefonu z lokalizacją GPS.
+- zgłoszenie usterki z telefonu z lokalizacją GPS;
+- **powiadomienia push:** na telefonie kierowcy stuknij „🔔 Włącz powiadomienia” (na iPhonie najpierw dodaj stronę do ekranu początkowego) i sprawdź, czy przychodzi powiadomienie próbne, a potem przypisz temu kierowcy próbne zgłoszenie w biurze.
 
 Następnie:
 

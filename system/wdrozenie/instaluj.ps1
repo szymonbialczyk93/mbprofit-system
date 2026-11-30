@@ -102,6 +102,7 @@ Push-Location $app
 try {
     Invoke-Program $npm @('ci', '--include=dev', '--no-audit', '--no-fund') 'npm ci'
     Invoke-Program $npm @('run', 'build') 'Budowa aplikacji'
+    Add-KluczePush $envPlik $app
     Write-Ok 'zbudowano'
 
     Write-Krok '6/9 Dane'

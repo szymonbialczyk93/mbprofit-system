@@ -3,6 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { pracownicy, slownik, brygadyMpo } from '@/db/schema';
 import { statusPozwalaNaLogowanie } from '@/lib/pracownicy';
+import { kierowcyZPowiadomieniami } from '@/lib/push';
 import { zapiszPozycje, usunPozycje } from './actions';
 import { NowyPracownik, DanePracownika, PinPracownika } from './formularze';
 
@@ -27,7 +28,7 @@ export default async function Slowniki(props: PageProps<'/slowniki'>) {
           <Link key={z.kod} href={`/slowniki?tab=${z.kod}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === z.kod ? 'border-marka font-medium text-marka' : 'border-transparent text-zinc-600 hover:text-zinc-900'}`}>{z.nazwa}</Link>
         ))}
       </nav>
-      {tab === 'pracownicy' && <Pracownicy q={q} lista={await db.select().from(pracownicy).orderBy(asc(pracownicy.status), asc(pracownicy.nazwisko))} />}
+      {tab === 'pracownicy' && <Pracownicy q={q} push={await kierowcyZPowiadomieniami()} lista={await db.select().from(pracownicy).orderBy(asc(pracownicy.status), asc(pracownicy.nazwisko))} />}
       {tab === 'brygady' && <Brygady lista={await db.select().from(brygadyMpo).orderBy(asc(brygadyMpo.grupa))} />}
       {tab === 'inne' && <Inne lista={await db.select().from(slownik).where(eq(slownik.aktywny, true)).orderBy(asc(slownik.typ), asc(slownik.kolejnosc))} />}
     </div>
@@ -42,13 +43,13 @@ function Szukaj({ tab, q, placeholder }: { tab: string; q: string; placeholder: 
   );
 }
 
-function Pracownicy({ lista, q }: { lista: (typeof pracownicy.$inferSelect)[]; q: string }) {
+function Pracownicy({ lista, q, push }: { lista: (typeof pracownicy.$inferSelect)[]; q: string; push: Set<string> }) {
   const wynik = lista.filter((p) => !q || `${p.imie} ${p.nazwisko} ${p.pseudonim} ${p.id}`.toLowerCase().includes(q));
   const zPinem = lista.filter((p) => p.pinHash && statusPozwalaNaLogowanie(p.status)).length;
   return (
     <div className="space-y-3">
       <NowyPracownik />
-      <p className="text-sm text-zinc-600">PIN (4–8 cyfr) pozwala kierowcy zalogować się w telefonie pod adresem <b>/kierowca</b>. PIN ma obecnie <b>{zPinem}</b> osób. Przekaż PIN osobiście lub SMS-em.</p>
+      <p className="text-sm text-zinc-600">PIN (4–8 cyfr) pozwala kierowcy zalogować się w telefonie pod adresem <b>/kierowca</b>. PIN ma obecnie <b>{zPinem}</b> osób, powiadomienia o zgłoszeniach (🔔) włączyło <b>{push.size}</b>. Przekaż PIN osobiście lub SMS-em.</p>
       <p className="text-xs text-zinc-500">Status „zwolniony” lub „wyrejestrowany” usuwa PIN i wylogowuje wszystkie sesje kierowcy. Zmiana PIN-u również wylogowuje dotychczasowe sesje.</p>
       <Szukaj tab="pracownicy" q={q} placeholder="nazwisko, imię, pseudonim" />
       <div className="karta overflow-x-auto">
@@ -68,6 +69,7 @@ function Pracownicy({ lista, q }: { lista: (typeof pracownicy.$inferSelect)[]; q
                 </td>
                 <td className="px-3 py-2">
                   <PinPracownika id={p.id} status={p.status} maPin={!!p.pinHash} />
+                  {push.has(p.id) && <span className="mt-1 block text-xs text-emerald-700" title="Kierowca dostaje powiadomienia push o nowych zgłoszeniach">🔔 powiadomienia włączone</span>}
                 </td>
               </tr>
             ))}

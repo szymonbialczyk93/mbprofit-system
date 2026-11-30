@@ -10,6 +10,8 @@ import { StatusZnacznik } from '@/components/status';
 import { Odswiezanie } from '@/components/kierowca-klient';
 import { wylogujKierowce } from '@/app/logowanie/actions';
 import { przydzialyKierowcy } from '@/lib/rozpiska';
+import { kluczePush } from '@/lib/push';
+import { PowiadomieniaKierowcy } from '@/components/powiadomienia-kierowcy';
 
 export const metadata = { title: 'Moje zgłoszenia' };
 
@@ -38,6 +40,8 @@ export default async function Kierowca() {
         <Link href="/kierowca/urlopy" className="przycisk-jasny px-2 py-1.5">🌴 Urlop</Link>
         <form action={wylogujKierowce}><button className="text-sm text-zinc-500 underline">Wyloguj</button></form>
       </header>
+
+      <PowiadomieniaKierowcy klucz={kluczePush()?.publicKey ?? null} />
 
       {przydzialy.length > 0 && (
         <section className="mb-5 space-y-2">

@@ -79,6 +79,12 @@ export async function pobierzKierowce() {
   return p;
 }
 
+/** Identyfikator (hash) bieżącej sesji kierowcy — subskrypcja push jest przypięta do sesji */
+export async function hashSesjiKierowcy(): Promise<string | null> {
+  const token = (await cookies()).get(COOKIE_KIEROWCA)?.value;
+  return token ? sha256(token) : null;
+}
+
 export async function wymagajKierowcy() {
   const p = await pobierzKierowce();
   if (!p) redirect('/kierowca/logowanie');
