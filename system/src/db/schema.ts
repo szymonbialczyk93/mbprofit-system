@@ -64,7 +64,7 @@ export const uzytkownicy = pgTable('uzytkownicy', {
   login: text('login').notNull(),
   nazwa: text('nazwa').notNull(),
   inicjaly: text('inicjaly').notNull().default(''),
-  rola: text('rola').notNull().default('dyspozytor'), // admin | dyspozytor
+  rola: text('rola').notNull().default('dyspozytor'), // admin | dyspozytor | serwis (konto firmy serwisowej, osobny panel /serwis)
   hasloHash: text('haslo_hash').notNull(),
   aktywny: boolean('aktywny').notNull().default(true),
   bledneLogowania: integer('bledne_logowania').notNull().default(0),
@@ -221,6 +221,25 @@ export const pojazdyTerminy = pgTable('pojazdy_terminy', {
   utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('pojazdy_terminy_poj_idx').on(t.pojazdId, t.typ)]);
 
+/**
+ * Pobyt auta w serwisie zewnętrznym: serwis przyjmuje auto (status pojazdu „w serwisie”), zgłasza „gotowe do odbioru”,
+ * biuro potwierdza odbiór (auto wraca do pracy). Jeden otwarty pobyt na pojazd.
+ */
+export const wizytySerwisowe = pgTable('wizyty_serwisowe', {
+  id: serial('id').primaryKey(),
+  pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
+  serwisId: integer('serwis_id').references(() => uzytkownicy.id, { onDelete: 'set null' }),
+  serwis: text('serwis').notNull().default(''), // nazwa firmy w chwili przyjęcia
+  status: text('status').notNull().default('w_serwisie'), // w_serwisie | gotowy | odebrany
+  opis: text('opis').notNull().default(''),
+  poprzedniStatus: text('poprzedni_status').notNull().default('aktywny'),
+  przyjeto: timestamp('przyjeto', { withTimezone: true }).notNull().defaultNow(),
+  przyjal: text('przyjal').notNull().default(''),
+  gotowe: timestamp('gotowe', { withTimezone: true }),
+  odebrano: timestamp('odebrano', { withTimezone: true }),
+  odebral: text('odebral').notNull().default(''),
+}, (t) => [index('wizyty_poj_idx').on(t.pojazdId, t.status), index('wizyty_serwis_idx').on(t.serwisId, t.status)]);
+
 export const naprawy = pgTable('naprawy', {
   id: serial('id').primaryKey(),
   pojazdId: text('pojazd_id').notNull().references(() => pojazdy.id, { onDelete: 'cascade' }),
@@ -231,6 +250,8 @@ export const naprawy = pgTable('naprawy', {
   zakres: text('zakres').notNull().default(''),
   kosztNetto: numeric('koszt_netto', { precision: 12, scale: 2 }),
   nrFaktury: text('nr_faktury').notNull().default(''),
+  serwisId: integer('serwis_id').references(() => uzytkownicy.id, { onDelete: 'set null' }), // wpis dodany przez serwis zewnętrzny
+  wizytaId: integer('wizyta_id').references(() => wizytySerwisowe.id, { onDelete: 'set null' }),
   utworzyl: text('utworzyl').notNull().default(''),
   utworzono: timestamp('utworzono', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('naprawy_poj_idx').on(t.pojazdId, t.data)]);

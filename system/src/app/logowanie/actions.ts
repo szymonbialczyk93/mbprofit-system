@@ -24,11 +24,11 @@ export async function zalogujBiuro(_: StanLogowania, fd: FormData): Promise<Stan
   }
   await db.update(uzytkownicy).set({ bledneLogowania: 0, blokadaDo: null }).where(eq(uzytkownicy.id, u.id));
   await utworzSesje('biuro', u.id);
-  redirect('/zgloszenia');
+  redirect(u.rola === 'serwis' ? '/serwis' : '/zgloszenia');
 }
 
 export async function wylogujBiuro() {
-  await usunSesje('biuro');
+  await usunSesje('biuro'); // to samo ciasteczko dla biura i serwisu
   redirect('/logowanie');
 }
 

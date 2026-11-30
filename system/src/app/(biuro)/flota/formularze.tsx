@@ -1,6 +1,6 @@
 'use client';
 import { useActionState } from 'react';
-import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, type Wynik } from './actions';
+import { zapiszDanePojazdu, dodajTermin, dodajNaprawe, dodajDokument, przekazDoSerwisu, type Wynik } from './actions';
 
 const Komunikat = ({ w }: { w: Wynik }) =>
   w.blad ? <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{w.blad}</p>
@@ -80,6 +80,20 @@ export function FormDokument({ pojazdId }: { pojazdId: string }) {
       <input name="nazwa" className="pole w-48" placeholder="opis (opcjonalnie)" aria-label="Opis" />
       <input name="plik" type="file" accept=".pdf,image/*" className="pole w-64 py-1.5" required aria-label="Plik" />
       <button className="przycisk-jasny" disabled={trwa}>Wgraj</button>
+      <Komunikat w={w} />
+    </form>
+  );
+}
+
+export function FormPrzekazanie({ pojazdId, serwisy }: { pojazdId: string; serwisy: { id: number; nazwa: string }[] }) {
+  const [w, akcja, trwa] = useActionState<Wynik, FormData>(przekazDoSerwisu, {});
+  if (!serwisy.length) return <p className="text-sm text-zinc-500">Brak kont serwisów. Administrator dodaje je w zakładce Użytkownicy (rola „serwis zewnętrzny”).</p>;
+  return (
+    <form action={akcja} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="pojazd" value={pojazdId} />
+      <div><label className="etykieta" htmlFor="p-serwis">Serwis</label><select id="p-serwis" name="serwis" className="pole">{serwisy.map((x) => <option key={x.id} value={x.id}>{x.nazwa}</option>)}</select></div>
+      <div className="min-w-48 flex-1"><label className="etykieta" htmlFor="p-opis">Powód / zakres</label><input id="p-opis" name="opis" className="pole" placeholder="np. przegląd okresowy" /></div>
+      <button className="przycisk-jasny" disabled={trwa}>Przekaż do serwisu</button>
       <Komunikat w={w} />
     </form>
   );

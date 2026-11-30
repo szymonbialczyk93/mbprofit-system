@@ -2,7 +2,7 @@
 
 Aplikacja webowa dla biura (komputer) i kierowców (telefon).
 
-**Gotowe moduły:** zgłoszenia, rozpiska dzienna z historią obecności, urlopy i nieobecności, flota (terminy, naprawy, usterki, koszty), statystyki, słowniki (dodawanie pracowników i PIN-y, brygady MPO, kategorie), konta biura.
+**Gotowe moduły:** zgłoszenia, rozpiska dzienna z historią obecności, urlopy i nieobecności, flota (terminy, naprawy, usterki, koszty), statystyki, słowniki (dodawanie pracowników i PIN-y, brygady MPO, kategorie), konta biura, panel serwisów zewnętrznych.
 **Stan:** prototyp działający lokalnie, przed pilotażem z biurem i wdrożeniem na serwer. Plan kolejnych kroków jest w `../PLAN_DZIALANIA.md`.
 
 ## Uruchomienie lokalne
@@ -85,6 +85,8 @@ Dni są liczone jako robocze: pn–pt bez świąt ustawowych, z Wigilią od 2025
 | Biuro: **karta pojazdu** | Kafelki terminów (badanie, OC, AC, leasing, tachograf, UDT), **historia terminów** (firma, nr polisy, koszt), **naprawy** (warsztat, kategoria, przebieg, koszt netto, faktura PDF/zdjęcie; naprawa może zamknąć usterki), **usterki**, **dokumenty** (dowód, polisa, umowa), edycja danych i przebiegu. |
 | Biuro: **Terminy** | Terminy po czasie i kończące się w ciągu 30, 60 albo 90 dni, dla całej floty. |
 | Biuro: **Usterki** | Zgłoszenia od kierowców i biura; status nowa → w naprawie → usunięta / odrzucona; pilne na górze. |
+| Serwis zewnętrzny | Osobny panel **/serwis** (konto firmy z rolą „serwis zewnętrzny”, zakłada administrator w Użytkownikach; logowanie tym samym formularzem co biuro). Widzi całą flotę: dane aut (VIN, przebieg, badanie techniczne), otwarte usterki z opisem i zdjęciami (bez danych kierowcy i GPS) oraz historię serwisową (koszty i nazwy tylko przy własnych wpisach). Może **przyjąć auto** (status „w serwisie”, rozpiska je blokuje), oznaczyć **gotowe do odbioru**, dopisywać prace z kosztem netto, przebiegiem, opcjonalnie nr faktury, zdjęciami/PDF i zamknięciem usterek; własny wpis może usunąć przez 24 h. |
+| Biuro: serwis | W karcie pojazdu sekcja **Serwis zewnętrzny**: przekazanie auta do serwisu, **potwierdzenie odbioru** (auto wraca do statusu „aktywny”), historia pobytów. Auta gotowe do odbioru zwiększają licznik przy „Flota” i są wyróżnione na liście. Wpisy serwisów mają dopisek „wpis serwisu”. |
 | Biuro: **Koszty** | Najdroższe pojazdy w roku, naprawy według kategorii, tabela: naprawy + koszty terminów (OC, AC, badania), km w roku, zł/km. |
 | Kierowca | **🔧** w telefonie: zgłoszenie usterki auta. Kierowca **wpisuje numer rejestracyjny** (ze spacją lub bez, wielkość liter bez znaczenia; podpowiedź: auto z dzisiejszej rozpiski), opcja „pilne — auto nie powinno jeździć”, zdjęcie, **lokalizacja GPS** telefonu (za zgodą; działa tylko przez HTTPS, czyli na serwerze). |
 | Biuro: usterki | Przy usterce **miniatury zdjęć** (kliknięcie otwiera pełny rozmiar) i link **📍 miejsce zgłoszenia** do Map Google. Administrator może usunąć pomyłkowy wpis (✕ w karcie pojazdu). |
@@ -131,7 +133,8 @@ Skrypty (`db:import`, `db:eksport`, `db:setup`, `konto`) same wczytują `.env.pr
 ```
 src/
   app/(biuro)/        panel biura: zgloszenia, rozpiska, urlopy, flota, statystyki, slowniki, uzytkownicy, konto
-  app/kierowca/       widok telefonu: zgłoszenia, przydział z rozpiski, urlop, usterka
+  app/kierowca/       widok telefonu: zgłoszenia, przydział z rozpiski, urlop, usterka, powiadomienia push
+  app/serwis/         panel serwisu zewnętrznego: flota, przyjęcie auta, gotowe do odbioru, historia serwisowa
   app/api/zdjecia/    zdjęcia do zgłoszeń (biuro i właściwy kierowca)
   app/api/pliki/      dokumenty pojazdów (tylko biuro)
   app/api/cron/       przypomnienia e-mail (wywoływane z crona, z kluczem)
@@ -153,6 +156,7 @@ uploads/              zdjęcia i dokumenty (poza repozytorium, objęte kopią za
 - Hasła i PIN-y są hashowane (scrypt). Konto blokuje się na 15 minut po 5 błędnych próbach.
 - Sesje są przechowywane w bazie, a ciasteczko ma flagę `httpOnly` (na serwerze także `secure`).
 - Kierowca widzi tylko zgłoszenia przypisane do siebie i tylko swoje zdjęcia. Dokumenty pojazdów widzi tylko biuro.
+- Konto serwisu zewnętrznego nie ma dostępu do panelu biura (każda strona, akcja i API biura je odrzuca — `pobierzUzytkownika()` zwraca dla niego `null`). Z plików widzi tylko zdjęcia usterek i załączniki własnych wpisów.
 - Typ wgrywanego pliku jest sprawdzany po zawartości (JPG, PNG, PDF), a nie po nazwie.
 - Dane osobowe (adresy mieszkańców, pracownicy): baza i pliki pozostają na Waszym serwerze w EU.
 

@@ -7,6 +7,7 @@ import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki } from '@/db/sc
 import { wymagajBiura } from '@/lib/auth';
 import { synchronizujPojazd, TYPY_TERMINOW, OTWARTE_USTERKI } from '@/lib/flota';
 import { zapiszPlik } from '@/lib/pliki';
+import { przyjmijDoSerwisu, potwierdzOdbior } from '@/lib/serwis';
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const data = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -142,4 +143,21 @@ export async function zmienStatusUsterki(fd: FormData) {
   const [u] = await db.update(usterki).set({ status, uwagi: s(fd, 'uwagi') || undefined, zamknieto: OTWARTE_USTERKI.includes(status) ? null : new Date() })
     .where(eq(usterki.id, Number(s(fd, 'id')))).returning();
   if (u) odswiez(u.pojazdId);
+}
+
+/** Biuro przekazuje auto do serwisu zewnętrznego (to samo co przyjęcie przez serwis) */
+export async function przekazDoSerwisu(_: Wynik, fd: FormData): Promise<Wynik> {
+  const u = await wymagajBiura();
+  const pojazdId = s(fd, 'pojazd');
+  const blad = await przyjmijDoSerwisu({ pojazdId, serwisId: Number(s(fd, 'serwis')), opis: s(fd, 'opis').slice(0, 1000), kto: u.nazwa });
+  if (blad) return { blad };
+  odswiez(pojazdId); revalidatePath('/serwis');
+  return { ok: 'Auto przekazane do serwisu.' };
+}
+
+/** Biuro potwierdza odbiór auta z serwisu — auto wraca do pracy */
+export async function odbierzZSerwisu(fd: FormData) {
+  const u = await wymagajBiura();
+  const pojazdId = await potwierdzOdbior(Number(s(fd, 'wizyta')), u.nazwa);
+  if (pojazdId) { odswiez(pojazdId); revalidatePath('/serwis'); }
 }

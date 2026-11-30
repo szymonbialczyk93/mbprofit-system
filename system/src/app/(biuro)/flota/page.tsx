@@ -4,6 +4,7 @@ import { getDb } from '@/db';
 import { pojazdy, usterki, naprawy } from '@/db/schema';
 import { aktualneTerminy, stanTerminu, statusPojazdu, STATUSY_POJAZDU, POZA_FLOTA, OTWARTE_USTERKI, zl } from '@/lib/flota';
 import { dodajPojazd } from './actions';
+import { otwarteWizyty, statusWizyty } from '@/lib/serwis';
 
 export const metadata = { title: 'Flota' };
 
@@ -13,12 +14,15 @@ export default async function Flota(props: PageProps<'/flota'>) {
   const st = typeof sp.status === 'string' ? sp.status : 'flota';
   const rok = new Date().getFullYear();
   const db = await getDb();
-  const [auta, terminy, ust, koszty] = await Promise.all([
+  const [auta, terminy, ust, koszty, wizyty] = await Promise.all([
     db.select().from(pojazdy).orderBy(asc(pojazdy.nrRej)),
     aktualneTerminy(),
     db.select({ id: usterki.pojazdId, n: sql<number>`count(*)::int`, pilne: sql<number>`count(*) filter (where ${usterki.pilne})::int` }).from(usterki).where(inArray(usterki.status, OTWARTE_USTERKI)).groupBy(usterki.pojazdId),
     db.select({ id: naprawy.pojazdId, k: sql<string>`sum(${naprawy.kosztNetto})` }).from(naprawy).where(gte(naprawy.data, `${rok}-01-01`)).groupBy(naprawy.pojazdId),
+    otwarteWizyty(),
   ]);
+  const wizytaAuta = new Map(wizyty.map((w) => [w.pojazdId, w]));
+  const gotowe = wizyty.filter((w) => w.status === 'gotowy');
   const t = (id: string, typ: string) => terminy.find((x) => x.pojazd_id === id && x.typ === typ)?.data_do ?? null;
   const lista = auta.filter((a) => (st === 'flota' ? !POZA_FLOTA.includes(a.status) : st === 'wszystkie' || a.status === st)
     && (!q || `${a.nrRej} ${a.marka} ${a.model} ${a.id} ${a.vin}`.toLowerCase().includes(q)));
@@ -29,7 +33,7 @@ export default async function Flota(props: PageProps<'/flota'>) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="karta p-4"><p className="text-xs text-zinc-500">We flocie</p><p className="text-2xl font-semibold">{wFlocie.length}</p><p className="text-xs text-zinc-500">{naTrasie} aktywnych</p></div>
-        <div className="karta p-4"><p className="text-xs text-zinc-500">W serwisie / nieczynne</p><p className="text-2xl font-semibold">{wFlocie.filter((a) => ['serwis', 'nieczynny'].includes(a.status)).length}</p></div>
+        <div className={`karta p-4 ${gotowe.length ? 'border-sky-300 bg-sky-50' : ''}`}><p className="text-xs text-zinc-500">W serwisie / nieczynne</p><p className="text-2xl font-semibold">{wFlocie.filter((a) => ['serwis', 'nieczynny'].includes(a.status)).length}</p>{gotowe.length > 0 && <p className="text-xs font-medium text-sky-800">{gotowe.length} gotowe do odbioru</p>}</div>
         <div className="karta p-4"><p className="text-xs text-zinc-500">Otwarte usterki</p><p className="text-2xl font-semibold">{ust.reduce((a, u) => a + u.n, 0)}</p><p className="text-xs text-rose-700">{ust.reduce((a, u) => a + u.pilne, 0) || ''}{ust.some((u) => u.pilne) && ' pilnych'}</p></div>
         <div className="karta p-4"><p className="text-xs text-zinc-500">Koszty napraw {rok} (netto)</p><p className="text-2xl font-semibold">{zl(koszty.reduce((a, k) => a + Number(k.k ?? 0), 0)) || '0 zł'}</p></div>
       </div>
@@ -72,7 +76,9 @@ export default async function Flota(props: PageProps<'/flota'>) {
                 <tr key={a.id} className="border-b border-zinc-100 hover:bg-zinc-50">
                   <td className="whitespace-nowrap px-3 py-2 font-medium"><Link href={`/flota/${a.id}`} className="text-marka hover:underline">{a.nrRej || a.id}</Link></td>
                   <td className="px-3 py-2">{a.marka} {a.model}<div className="text-xs text-zinc-500">{[a.rodzaj, a.rokProdukcji, a.firma, a.zadanie].filter(Boolean).join(' · ')}</div></td>
-                  <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs ${statusPojazdu(a.status).kolor}`}>{statusPojazdu(a.status).nazwa}</span></td>
+                  <td className="px-3 py-2">{wizytaAuta.get(a.id)
+                    ? <><span className={`rounded-full px-2 py-0.5 text-xs ${statusWizyty(wizytaAuta.get(a.id)!.status).kolor}`}>{statusWizyty(wizytaAuta.get(a.id)!.status).nazwa}</span><span className="block text-xs text-zinc-500">{wizytaAuta.get(a.id)!.serwis}</span></>
+                    : <span className={`rounded-full px-2 py-0.5 text-xs ${statusPojazdu(a.status).kolor}`}>{statusPojazdu(a.status).nazwa}</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2">{bt ?? '—'}<div className={`text-xs ${sb.kolor}`}>{bt ? sb.tekst : ''}</div></td>
                   <td className="whitespace-nowrap px-3 py-2">{oc ?? <span className="text-zinc-400">—</span>}<div className={`text-xs ${so.kolor}`}>{oc ? so.tekst : ''}</div></td>
                   <td className="px-3 py-2">{u ? <span className={u.pilne ? 'font-semibold text-rose-700' : 'text-amber-700'}>{u.n}{u.pilne ? ' (pilne)' : ''}</span> : ''}</td>

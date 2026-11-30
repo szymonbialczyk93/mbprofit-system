@@ -49,7 +49,8 @@ async function sesjaZCookie(name: string) {
 
 export type UzytkownikBiura = { id: number; login: string; nazwa: string; inicjaly: string; rola: string };
 
-export async function pobierzUzytkownika(): Promise<UzytkownikBiura | null> {
+/** Konto z ciasteczka panelu (biuro albo serwis zewnętrzny) — bez sprawdzania roli */
+async function kontoZSesji(): Promise<UzytkownikBiura | null> {
   const s = await sesjaZCookie(COOKIE_BIURO);
   if (!s?.uzytkownikId) return null;
   const db = await getDb();
@@ -57,11 +58,39 @@ export async function pobierzUzytkownika(): Promise<UzytkownikBiura | null> {
   return u ? { id: u.id, login: u.login, nazwa: u.nazwa, inicjaly: u.inicjaly, rola: u.rola } : null;
 }
 
-/** Wymaga zalogowanego użytkownika biura (opcjonalnie admina) — inaczej przekierowanie do logowania */
+/** Rola zewnętrznego serwisu: osobny panel /serwis, BEZ dostępu do czegokolwiek w panelu biura */
+export const ROLA_SERWIS = 'serwis';
+
+/** Użytkownik biura (admin / dyspozytor). Konto serwisu zwraca null — dzięki temu wszystkie strony, akcje i API biura są dla niego zamknięte. */
+export async function pobierzUzytkownika(): Promise<UzytkownikBiura | null> {
+  const u = await kontoZSesji();
+  return u && u.rola !== ROLA_SERWIS ? u : null;
+}
+
+/** Wymaga zalogowanego użytkownika biura (opcjonalnie admina) — inaczej przekierowanie do logowania (serwis: do swojego panelu) */
 export async function wymagajBiura(admin = false): Promise<UzytkownikBiura> {
   const u = await pobierzUzytkownika();
-  if (!u) redirect('/logowanie');
+  if (!u) redirect((await pobierzSerwis()) ? '/serwis' : '/logowanie');
   if (admin && u.rola !== 'admin') redirect('/zgloszenia');
+  return u;
+}
+
+/** Zalogowane konto serwisu zewnętrznego albo null */
+export async function pobierzSerwis(): Promise<UzytkownikBiura | null> {
+  const u = await kontoZSesji();
+  return u?.rola === ROLA_SERWIS ? u : null;
+}
+
+export async function wymagajSerwisu(): Promise<UzytkownikBiura> {
+  const u = await pobierzSerwis();
+  if (!u) redirect((await pobierzUzytkownika()) ? '/flota' : '/logowanie');
+  return u;
+}
+
+/** Dowolne zalogowane konto panelu (biuro lub serwis) — np. do zmiany własnego hasła */
+export async function wymagajKonta(): Promise<UzytkownikBiura> {
+  const u = await kontoZSesji();
+  if (!u) redirect('/logowanie');
   return u;
 }
 

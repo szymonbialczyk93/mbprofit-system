@@ -11,10 +11,10 @@ export function NowyUzytkownik() {
   return (
     <form action={akcja} className="karta grid gap-3 p-5 sm:grid-cols-6">
       <h2 className="text-sm font-semibold sm:col-span-6">Nowe konto biura</h2>
-      <div className="sm:col-span-2"><label className="etykieta" htmlFor="nazwa">Imię i nazwisko</label><input id="nazwa" name="nazwa" className="pole" required /></div>
+      <div className="sm:col-span-2"><label className="etykieta" htmlFor="nazwa">Imię i nazwisko / nazwa serwisu</label><input id="nazwa" name="nazwa" className="pole" required /></div>
       <div><label className="etykieta" htmlFor="inicjaly">Inicjały</label><input id="inicjaly" name="inicjaly" className="pole uppercase" maxLength={4} placeholder="RM" /></div>
       <div><label className="etykieta" htmlFor="login">Login</label><input id="login" name="login" className="pole" required autoComplete="off" /></div>
-      <div><label className="etykieta" htmlFor="rola">Rola</label><select id="rola" name="rola" className="pole"><option value="dyspozytor">dyspozytor</option><option value="admin">administrator</option></select></div>
+      <div><label className="etykieta" htmlFor="rola">Rola</label><select id="rola" name="rola" className="pole"><option value="dyspozytor">dyspozytor</option><option value="admin">administrator</option><option value="serwis">serwis zewnętrzny (konto firmy)</option></select></div>
       <div><label className="etykieta" htmlFor="haslo">Hasło startowe</label><input id="haslo" name="haslo" type="password" className="pole" minLength={10} required autoComplete="new-password" /></div>
       <div className="sm:col-span-6 flex items-center gap-3"><button className="przycisk" disabled={trwa}>Dodaj konto</button><Komunikat w={w} /></div>
     </form>

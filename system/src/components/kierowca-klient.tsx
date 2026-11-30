@@ -16,7 +16,7 @@ export function Odswiezanie({ co = 60 }: { co?: number }) {
 }
 
 /** Pomniejsza zdjęcie z aparatu (max 1600 px, JPEG) przed wysłaniem — oszczędza transfer w trasie */
-async function pomniejsz(plik: File): Promise<Blob> {
+export async function pomniejsz(plik: File): Promise<Blob> {
   const bmp = await createImageBitmap(plik);
   const skala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');

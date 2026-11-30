@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki } from '@/db/schema';
+import { pojazdy, pojazdyTerminy, naprawy, usterki, pojazdyPliki, wizytySerwisowe } from '@/db/schema';
 import { TYPY_TERMINOW, KATEGORIE_NAPRAW, STATUSY_POJAZDU, OTWARTE_USTERKI, nazwaTerminu, nazwaKategorii, stanTerminu, statusPojazdu, statusUsterki, zl } from '@/lib/flota';
 import { fmtData, fmtDataCzas, dzisISO } from '@/lib/zgloszenia';
-import { FormDane, FormTermin, FormNaprawa, FormDokument } from '../formularze';
-import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki, usunUsterke } from '../actions';
+import { FormDane, FormTermin, FormNaprawa, FormDokument, FormPrzekazanie } from '../formularze';
+import { listaSerwisow, statusWizyty, OTWARTE_WIZYTY } from '@/lib/serwis';
+import { usunTermin, usunNaprawe, usunDokument, dodajUsterkeBiuro, zmienStatusUsterki, usunUsterke, odbierzZSerwisu } from '../actions';
 import { UsterkaDodatki } from '@/components/usterka-dodatki';
 
 export const metadata = { title: 'Karta pojazdu' };
@@ -16,12 +17,15 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
   const db = await getDb();
   const [p] = await db.select().from(pojazdy).where(eq(pojazdy.id, id));
   if (!p) notFound();
-  const [terminy, listaNapraw, listaUsterek, pliki] = await Promise.all([
+  const [terminy, listaNapraw, listaUsterek, pliki, wizyty, serwisy] = await Promise.all([
     db.select().from(pojazdyTerminy).where(eq(pojazdyTerminy.pojazdId, id)).orderBy(desc(pojazdyTerminy.dataDo)),
     db.select().from(naprawy).where(eq(naprawy.pojazdId, id)).orderBy(desc(naprawy.data)),
     db.select().from(usterki).where(eq(usterki.pojazdId, id)).orderBy(desc(usterki.utworzono)),
     db.select().from(pojazdyPliki).where(eq(pojazdyPliki.pojazdId, id)).orderBy(desc(pojazdyPliki.kiedy)),
+    db.select().from(wizytySerwisowe).where(eq(wizytySerwisowe.pojazdId, id)).orderBy(desc(wizytySerwisowe.przyjeto)),
+    listaSerwisow(),
   ]);
+  const wizyta = wizyty.find((w) => OTWARTE_WIZYTY.includes(w.status));
   const aktualny = new Map<string, (typeof terminy)[number]>();
   for (const t of terminy) if (!aktualny.has(t.typ)) aktualny.set(t.typ, t);
   const otwarte = listaUsterek.filter((u) => OTWARTE_USTERKI.includes(u.status));
@@ -53,6 +57,25 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
           );
         })}
       </div>
+
+      <section className={`karta p-5 ${wizyta?.status === 'gotowy' ? 'border-sky-300 bg-sky-50' : ''}`}>
+        <h3 className="mb-3 text-sm font-semibold">Serwis zewnętrzny</h3>
+        {wizyta ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className={`rounded-full px-2 py-0.5 text-xs ${statusWizyty(wizyta.status).kolor}`}>{statusWizyty(wizyta.status).nazwa}</span>
+            <b>{wizyta.serwis}</b>
+            <span className="text-zinc-500">przyjęte {fmtDataCzas(wizyta.przyjeto)} ({wizyta.przyjal}){wizyta.gotowe && ` · gotowe ${fmtDataCzas(wizyta.gotowe)}`}</span>
+            {wizyta.opis && <span className="w-full">{wizyta.opis}</span>}
+            <form action={odbierzZSerwisu} className="ml-auto"><input type="hidden" name="wizyta" value={wizyta.id} />
+              <button className={wizyta.status === 'gotowy' ? 'przycisk' : 'przycisk-jasny'}>Potwierdź odbiór — auto wraca do pracy</button></form>
+          </div>
+        ) : <FormPrzekazanie pojazdId={p.id} serwisy={serwisy} />}
+        {wizyty.some((w) => w.status === 'odebrany') && (
+          <details className="mt-3 text-sm"><summary className="cursor-pointer text-xs text-zinc-500">Poprzednie pobyty w serwisie ({wizyty.filter((w) => w.status === 'odebrany').length})</summary>
+            <ul className="mt-2 space-y-1 text-xs text-zinc-600">{wizyty.filter((w) => w.status === 'odebrany').map((w) => <li key={w.id}>{fmtDataCzas(w.przyjeto)} → {w.odebrano && fmtDataCzas(w.odebrano)} · <b>{w.serwis}</b>{w.opis && ` · ${w.opis}`}{w.odebral && ` · odebrał(a): ${w.odebral}`}</li>)}</ul>
+          </details>
+        )}
+      </section>
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
@@ -105,7 +128,7 @@ export default async function KartaPojazdu(props: PageProps<'/flota/[id]'>) {
                     <td className="py-1.5 pr-2"><span className="text-xs text-zinc-500">{nazwaKategorii(n.kategoria)}</span><div className="whitespace-pre-wrap">{n.zakres}</div>
                       {(n.nrFaktury || plikiNaprawy(n.id).length > 0) && <div className="text-xs text-zinc-500">FV {n.nrFaktury} {plikiNaprawy(n.id).map((f) => <a key={f.id} href={`/api/pliki/${f.id}`} target="_blank" rel="noreferrer" className="ml-1 text-marka underline">📎 {f.nazwa || 'plik'}</a>)}</div>}
                     </td>
-                    <td className="py-1.5 pr-2 text-zinc-600">{n.warsztat}</td>
+                    <td className="py-1.5 pr-2 text-zinc-600">{n.warsztat}{n.serwisId && <span className="block text-xs text-sky-700" title="Wpis dodany przez serwis w jego panelu">wpis serwisu</span>}</td>
                     <td className="py-1.5 pr-2 text-right tabular-nums text-zinc-600">{n.przebieg?.toLocaleString('pl-PL')}</td>
                     <td className="py-1.5 text-right tabular-nums">{zl(n.kosztNetto)}</td>
                     <td className="py-1.5 pl-2"><form action={usunNaprawe}><input type="hidden" name="id" value={n.id} /><button className="text-xs text-zinc-400 hover:text-rose-600" aria-label="Usuń naprawę" title="usuń (administrator)">✕</button></form></td>

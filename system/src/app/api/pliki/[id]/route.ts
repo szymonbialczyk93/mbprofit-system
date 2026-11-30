@@ -1,15 +1,26 @@
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { pojazdyPliki } from '@/db/schema';
-import { pobierzUzytkownika } from '@/lib/auth';
+import { pojazdyPliki, naprawy } from '@/db/schema';
+import { pobierzUzytkownika, pobierzSerwis } from '@/lib/auth';
 import { odczytajZdjecie } from '@/lib/pliki';
 
-/** Dokumenty pojazdów — tylko dla zalogowanych użytkowników biura */
+/**
+ * Dokumenty i zdjęcia pojazdów. Biuro: wszystkie. Serwis zewnętrzny: tylko zdjęcia usterek
+ * i pliki dołączone do jego własnych wpisów (bez polis, umów, dowodów i faktur innych serwisów).
+ */
 export async function GET(_req: Request, ctx: RouteContext<'/api/pliki/[id]'>) {
-  if (!(await pobierzUzytkownika())) return new Response('Brak dostępu', { status: 403 });
+  const biuro = await pobierzUzytkownika();
+  const serwis = biuro ? null : await pobierzSerwis();
+  if (!biuro && !serwis) return new Response('Brak dostępu', { status: 403 });
   const { id } = await ctx.params;
-  const [f] = await (await getDb()).select().from(pojazdyPliki).where(eq(pojazdyPliki.id, Number(id) || 0));
+  const db = await getDb();
+  const [f] = await db.select().from(pojazdyPliki).where(eq(pojazdyPliki.id, Number(id) || 0));
   if (!f) return new Response('Nie znaleziono', { status: 404 });
+  if (serwis) {
+    const [n] = f.naprawaId ? await db.select({ serwisId: naprawy.serwisId }).from(naprawy).where(eq(naprawy.id, f.naprawaId)) : [];
+    const wolno = !!f.usterkaId || (!!n && n.serwisId === serwis.id);
+    if (!wolno) return new Response('Brak dostępu', { status: 403 });
+  }
   try {
     const { dane, typ } = await odczytajZdjecie(f.plik);
     const nazwa = encodeURIComponent(f.nazwa || `plik-${f.id}`);

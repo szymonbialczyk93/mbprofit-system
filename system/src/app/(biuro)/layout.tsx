@@ -4,15 +4,16 @@ import { wylogujBiuro } from '@/app/logowanie/actions';
 import { Nawigacja } from './nawigacja';
 import { liczbaWnioskow } from '@/lib/urlopy';
 import { licznikiFloty } from '@/lib/flota';
+import { liczbaGotowych } from '@/lib/serwis';
 
 export default async function BiuroLayout({ children }: { children: React.ReactNode }) {
   const u = await wymagajBiura();
-  const flota = await licznikiFloty();
+  const [flota, gotowe] = await Promise.all([licznikiFloty(), liczbaGotowych()]);
   const linki = [
     { href: '/zgloszenia', nazwa: 'Zgłoszenia' },
     { href: '/rozpiska', nazwa: 'Rozpiska' },
     { href: '/urlopy', nazwa: 'Urlopy', licznik: await liczbaWnioskow() },
-    { href: '/flota', nazwa: 'Flota', licznik: flota.poTerminie + flota.usterki, tytul: `${flota.poTerminie} terminów po czasie, ${flota.usterki} otwartych usterek` },
+    { href: '/flota', nazwa: 'Flota', licznik: flota.poTerminie + flota.usterki + gotowe, tytul: `${flota.poTerminie} terminów po czasie, ${flota.usterki} otwartych usterek, ${gotowe} aut gotowych do odbioru z serwisu` },
     { href: '/statystyki', nazwa: 'Statystyki' },
     { href: '/slowniki', nazwa: 'Słowniki' },
     ...(u.rola === 'admin' ? [{ href: '/uzytkownicy', nazwa: 'Użytkownicy' }] : []),
